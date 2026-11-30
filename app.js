@@ -8,6 +8,7 @@
    FIREBASE SETUP
    ═══════════════════════════════════════════════════════════════ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app-check.js";
 import {
   initializeFirestore, getFirestore,
   persistentLocalCache, persistentMultipleTabManager,
@@ -26,6 +27,12 @@ export const firebaseConfig = {
 };
 
 export const app = initializeApp(firebaseConfig);
+
+// ── APP CHECK (Security) ──
+const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider('6LfiljkuAAAAAB7m6YNNi21lb9flmgF__zrcgZ49'), 
+  isTokenAutoRefreshEnabled: true
+});
 
 let _db;
 try {

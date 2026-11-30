@@ -164,6 +164,10 @@
 
       <!-- ══ 4. OTHER APPS (Moved to bottom) ══ -->
       <div class="side-group-label" style="margin-top: 24px;">Other Apps</div>
+      <a class="tb" href="Wealth.html">
+        <span>💼</span>
+        <span class="tb-lbl">Wealth Tracker</span>
+      </a>
       <a class="tb" href="Birthday.html">
         <span>🎂</span>
         <span class="tb-lbl">Birthday Tracker</span>
@@ -485,7 +489,7 @@
                     <button onclick="switchDailyView('recent', this)" type="button" style="padding:4px 8px; font-size:0.68rem;">Recently Added</button>
                   </div>
                 </div>
-                <span class="rb" id="rec-badge">0 of 0</span>
+                <span class="rb" id="rec-badge" style="font-size: 0.85rem; padding: 4px 12px;">₹0.00</span>
               </div>
               <div class="tw" style="max-height: 480px; overflow-y: auto;">
                 <table id="today-entries-table">
@@ -679,6 +683,7 @@
           <button class="at" onclick="switchAnTab('daterange',this)" type="button">🗓️ Date Range</button>
           <button class="at" onclick="switchAnTab('compare3',this)" type="button">⚖️ 3-Period</button>
           <button class="at" onclick="switchAnTab('catmon',this)" type="button">🏷️ Cat × Month</button>
+          <button class="at" onclick="switchAnTab('health',this)" type="button">🩺 Data Health</button>
         </div>
 
         <!-- ══ Sub-tab: Overview ══ -->
@@ -995,6 +1000,80 @@
             </div>
           </div>
           <div id="catmon-result"></div>
+        </div>
+
+
+        <!-- ══ Sub-tab: Data Health ══ -->
+        <div id="an-health" class="an-panel">
+          <div class="fb" style="margin-bottom:16px; padding: 12px 16px;">
+            <div class="fbt" style="margin-bottom: 8px;">🔍 Data Health Scanner</div>
+            <div class="fgrid" style="display:grid; grid-template-columns: 1fr auto; gap: 8px; align-items:end;">
+              <div class="fg2" style="margin-bottom: 0; gap: 2px;">
+                <label style="font-size: .65rem;">Select Year to Analyze</label>
+                <select id="health-year" class="fc2" style="padding: 8px; height: 36px; font-size: .8rem;" onchange="renderDataHealth()"></select>
+              </div>
+              <div class="fg2" style="margin-bottom: 0;">
+                <button class="btn bp" style="height: 36px; padding: 0 16px; font-size: .8rem;" onclick="renderDataHealth()" type="button">🩺 Scan Data</button>
+              </div>
+            </div>
+          </div>
+          
+          <div class="grid g2 mb" id="health-cards"></div>
+          
+          <div class="pnl" style="margin-bottom: 16px;">
+            <h3>📅 Missing Dates</h3>
+            <div id="health-missing" style="max-height: 250px; overflow-y: auto;"></div>
+          </div>
+
+          <div class="grid g2 mb">
+            <div class="pnl">
+              <h3>📉 Abnormal Transactions (High Outliers)</h3>
+              <div id="health-outliers" style="max-height: 400px; overflow-y: auto;"></div>
+            </div>
+            <div class="pnl">
+              <h3>💰 Top Averages (Drain Rate)</h3>
+              <div id="health-averages" style="max-height: 400px; overflow-y: auto;"></div>
+            </div>
+          </div>
+
+          <div class="pnl" style="margin-bottom: 16px;">
+            <h3>📈 Year-over-Year Spending Spikes</h3>
+            <div id="health-spikes" style="max-height: 400px; overflow-y: auto;"></div>
+          </div>
+
+          <!-- ══════════ ADVANCED ANALYTICS MODULES ══════════ -->
+          
+          <div class="pnl" style="margin-bottom: 16px;">
+            <h3>🔥 Burn Rate & Runway (Current Month)</h3>
+            <div id="analytics-burnrate"></div>
+          </div>
+
+          <div class="grid g2 mb">
+            <div class="pnl">
+              <h3>📊 Pareto Principle (80/20 Rule)</h3>
+              <div id="analytics-pareto"></div>
+            </div>
+            <div class="pnl">
+              <h3>📅 Weekday vs Weekend Split</h3>
+              <div id="analytics-weekday"></div>
+            </div>
+          </div>
+
+          <div class="grid g2 mb">
+            <div class="pnl">
+              <h3>🎯 Frequency vs Impact Quadrant</h3>
+              <div id="analytics-quadrant"></div>
+            </div>
+            <div class="pnl">
+              <h3>🎢 Splurge vs Frugal Days</h3>
+              <div id="analytics-splurge"></div>
+            </div>
+          </div>
+
+          <div class="pnl">
+            <h3>📈 Inflation Tracker (Cost per Unit)</h3>
+            <div id="analytics-inflation"></div>
+          </div>
         </div>
 
       </section>

@@ -398,6 +398,11 @@ subscribeCollection(COL.WATER_PAY, rows => {
   renderCombinedReport();
 });
 
+  // ── Grocery (Background listener for Inflation Tracker) ──
+  subscribeCollection('grocery_purchases', rows => {
+    window.groceryPurchases = rows;
+  });
+
   // ── Rent ──
   subscribeCollection(COL.RENT, rows => {
     rentPayments = rows.sort((a,b) => (b.month||b.date||'').localeCompare(a.month||a.date||''));
@@ -734,7 +739,10 @@ function renderDaily(){
       .slice(0, 25);
   }
 
-  $('rec-badge').textContent = `${recent.length} of ${real.length}`;
+  // Calculate total for the displayed entries
+  const selectedDateTotal = recent.reduce((sum, e) => sum + (+e.amount || 0), 0);
+  
+  $('rec-badge').textContent = `₹${fmtAmt(selectedDateTotal)}`;
   renderRecordsTable('rec-tbody', recent, 0);
   
   if (window.updateAddDateCount) window.updateAddDateCount();
@@ -2539,6 +2547,7 @@ function renderAnTab(id){
   else if (id === 'yearwise')  renderYearWise();
   else if (id === 'monthwise') renderMonthWise();
   else if (id === 'catmon')    renderCatMon();
+  else if (id === 'health')    renderDataHealth();
   else if (id === 'daterange'){
     const fromEl = $('dr-from'), toEl = $('dr-to');
     if (fromEl && !fromEl.value){
@@ -6540,6 +6549,281 @@ function updateTileStyleUI() {
   setTimeout(updateTileStyleUI, 500);
 })();
 
+/* ═══════════════════════════════════════════════════════════
+   DATA HEALTH & ANOMALY DETECTOR
+   ═══════════════════════════════════════════════════════════ */
+window.renderDataHealth = function() {
+  const yrSelect = $('health-year');
+  
+  if (yrSelect.options.length === 0) {
+    const yrs = [...new Set(expenses.map(e => new Date(e.date + 'T00:00:00').getFullYear()))].sort((a,b) => b - a);
+    const cy = new Date().getFullYear();
+    if (!yrs.includes(cy)) yrs.unshift(cy);
+    yrs.forEach(y => yrSelect.innerHTML += `<option value="${y}">${y}</option>`);
+  }
+
+  const yr = parseInt(yrSelect.value);
+  const prevYr = yr - 1;
+  
+  const allData = expenses.filter(e => new Date(e.date + 'T00:00:00').getFullYear() === yr);
+  const realData = allData.filter(e => e.category !== 'No Expense');
+  const prevData = expenses.filter(e => new Date(e.date + 'T00:00:00').getFullYear() === prevYr && e.category !== 'No Expense');
+  
+  if (!allData.length) {
+    $('health-cards').innerHTML = `<div class="es" style="grid-column: 1/-1">No records found for ${yr}.</div>`;
+    $('health-missing').innerHTML = ''; $('health-outliers').innerHTML = '';
+    $('health-averages').innerHTML = ''; $('health-spikes').innerHTML = '';
+    $('analytics-burnrate').innerHTML = ''; $('analytics-pareto').innerHTML = '';
+    $('analytics-weekday').innerHTML = ''; $('analytics-quadrant').innerHTML = '';
+    $('analytics-splurge').innerHTML = ''; $('analytics-inflation').innerHTML = '';
+    return;
+  }
+
+  // 1. MISSING DAYS
+  const daysInMonth = [31, (yr%4===0 && yr%100!==0)||(yr%400===0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let expectedDays = 0;
+  const recordedDays = new Set(allData.map(e => e.date)); 
+  const todayStr = localDateStr();
+  const isCurrentYear = (yr === new Date().getFullYear());
+  const missingDates = [];
+
+  for (let m = 1; m <= 12; m++) {
+    for (let d = 1; d <= daysInMonth[m-1]; d++) {
+      const ds = `${yr}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      if (isCurrentYear && ds > todayStr) break; 
+      expectedDays++;
+      if (!recordedDays.has(ds)) missingDates.push(ds);
+    }
+  }
+  const missingDays = missingDates.length;
+  const missingPercent = ((missingDays / expectedDays) * 100).toFixed(1);
+
+  // 2. ANOMALIES
+  const catAmounts = {};
+  realData.forEach(e => {
+    if (!catAmounts[e.category]) catAmounts[e.category] = [];
+    catAmounts[e.category].push(+e.amount);
+  });
+  const outliers = [];
+  Object.keys(catAmounts).forEach(cat => {
+    const amounts = catAmounts[cat];
+    if (amounts.length < 3) return; 
+    const sum = amounts.reduce((a,b) => a+b, 0);
+    const avg = sum / amounts.length;
+    const sqDiff = amounts.map(a => Math.pow(a - avg, 2));
+    const variance = sqDiff.reduce((a,b) => a+b, 0) / amounts.length;
+    const stdDev = Math.sqrt(variance);
+    const threshold = Math.max(avg + (2 * stdDev), avg * 2);
+    realData.filter(e => e.category === cat && +e.amount > threshold && +e.amount > 100).forEach(e => {
+      outliers.push({ ...e, avg, threshold });
+    });
+  });
+  outliers.sort((a,b) => b.amount - a.amount);
+
+  // 3. AVERAGES
+  const catStats = {};
+  realData.forEach(e => {
+    if (!catStats[e.category]) catStats[e.category] = { total: 0, count: 0 };
+    catStats[e.category].total += (+e.amount);
+    catStats[e.category].count++;
+  });
+  const averages = Object.keys(catStats).map(cat => ({
+    category: cat, avg: catStats[cat].total / catStats[cat].count, count: catStats[cat].count
+  })).sort((a,b) => b.avg - a.avg).slice(0, 10);
+
+  // 4. YOY SPIKES
+  const curCatTotals = {};
+  realData.forEach(e => { curCatTotals[e.category] = (curCatTotals[e.category] || 0) + (+e.amount); });
+  const prevCatTotals = {};
+  prevData.forEach(e => { prevCatTotals[e.category] = (prevCatTotals[e.category] || 0) + (+e.amount); });
+  const spikes = [];
+  Object.keys(curCatTotals).forEach(cat => {
+    const cur = curCatTotals[cat];
+    const prev = prevCatTotals[cat] || 0;
+    if (prev === 0 && cur > 500) spikes.push({ cat, cur, prev: 0, pct: 'New' });
+    else if (prev > 0) {
+      const pct = ((cur - prev) / prev) * 100;
+      if (pct >= 50) spikes.push({ cat, cur, prev, pct: `+${pct.toFixed(0)}%` });
+    }
+  });
+  spikes.sort((a,b) => b.cur - a.cur);
+
+  // 5. RENDER BASIC UI
+  $('health-cards').innerHTML = `
+    <div class="sc ${missingPercent > 20 ? 'e' : 'o'}"><div class="lbl">Missing Dates</div><div class="amt">${missingDays}</div><div class="sub">${missingPercent}% of the year has no records</div></div>
+    <div class="sc ${outliers.length > 0 ? 'w' : 'o'}"><div class="lbl">Abnormal Spending</div><div class="amt">${outliers.length}</div><div class="sub">Suspiciously high transactions</div></div>
+    <div class="sc ${spikes.length > 0 ? 'm' : 'o'}"><div class="lbl">YoY Spikes</div><div class="amt">${spikes.length}</div><div class="sub">Categories up 50%+ vs ${prevYr}</div></div>
+    <div class="sc"><div class="lbl">Total Days Scanned</div><div class="amt">${expectedDays}</div><div class="sub">${recordedDays.size} days recorded</div></div>
+  `;
+
+  if (!missingDates.length) $('health-missing').innerHTML = '<div class="es" style="padding:20px">Perfect! You have a record for every single day. 🎉</div>';
+  else {
+    const grouped = {};
+    missingDates.forEach(ds => {
+      const mm = ds.slice(0, 7);
+      if (!grouped[mm]) grouped[mm] = [];
+      grouped[mm].push(ds.split('-')[2]); 
+    });
+    let html = '<div style="display:flex; flex-wrap:wrap; gap:10px;">';
+    Object.keys(grouped).forEach(mm => {
+      html += `<div style="background:var(--sec); padding:8px 12px; border-radius:8px; font-size:.8rem; border:1px solid var(--bdr);"><strong>${monthLabel(mm)}:</strong> <span style="color:var(--err); font-weight:700">${grouped[mm].join(', ')}</span></div>`;
+    });
+    html += '</div>';
+    $('health-missing').innerHTML = html;
+  }
+
+  if (!outliers.length) $('health-outliers').innerHTML = '<div class="es" style="padding:20px">No abnormal spending found. 🎉</div>';
+  else {
+    $('health-outliers').innerHTML = `<div class="ulist">` + outliers.map(e => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(e.category)}</span></div><div class="dc">${fmtDate(e.date)} · Avg is ₹${fmtAmt(e.avg)}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(e.amount)}</b></div></div>`).join('') + `</div>`;
+  }
+
+  if (!averages.length) $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
+  else {
+    $('health-averages').innerHTML = `<div class="ulist">` + averages.map(a => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(a.category)}</span></div><div class="dc">${a.count} transaction(s)</div></div><div class="uc"><b style="color:var(--p)">₹${fmtAmt(a.avg)}</b></div></div>`).join('') + `</div>`;
+  }
+
+  if (!spikes.length) $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
+  else {
+    $('health-spikes').innerHTML = `<div class="ulist">` + spikes.map(s => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(s.cat)}</span></div><div class="dc">Was ₹${fmtAmt(s.prev)} in ${prevYr}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(s.cur)}</b><div class="dc up">${s.pct}</div></div></div>`).join('') + `</div>`;
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ADVANCED MODULES
+  // ═══════════════════════════════════════════════════════════
+  const now = new Date();
+  const curMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const isCurMonth = (yr === now.getFullYear());
+  
+  // 1. BURN RATE
+  const monthData = expenses.filter(e => e.date.startsWith(curMonthPrefix) && e.category !== 'No Expense');
+  const monthTotal = monthData.reduce((s, e) => s + (+e.amount || 0), 0);
+  const daysPassed = isCurMonth ? now.getDate() : new Date(yr, now.getMonth() + 1, 0).getDate();
+  const daysInMonthNow = new Date(yr, now.getMonth() + 1, 0).getDate();
+  const dailyBurn = daysPassed > 0 ? monthTotal / daysPassed : 0;
+  const projected = dailyBurn * daysInMonthNow;
+  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const prevMonthTotal = expenses.filter(e => e.date.startsWith(prevPrefix) && e.category !== 'No Expense').reduce((s, e) => s + (+e.amount || 0), 0);
+  const trend = prevMonthTotal > 0 ? ((projected - prevMonthTotal) / prevMonthTotal * 100).toFixed(1) : 0;
+
+  $('analytics-burnrate').innerHTML = `
+    <div class="grid g4" style="margin-bottom:0;">
+      <div class="sc o"><div class="lbl">Daily Burn Rate</div><div class="amt">₹${fmtAmt(dailyBurn)}</div><div class="sub">per day this month</div></div>
+      <div class="sc w"><div class="lbl">Projected Total</div><div class="amt">₹${fmtAmt(projected)}</div><div class="sub">by end of month</div></div>
+      <div class="sc ${trend > 0 ? 'e' : 't'}"><div class="lbl">Trend vs Last Month</div><div class="amt ${trend > 0 ? 'up' : 'down'}">${trend > 0 ? '↑' : '↓'} ${Math.abs(trend)}%</div><div class="sub">Last month: ₹${fmtAmt(prevMonthTotal)}</div></div>
+      <div class="sc a"><div class="lbl">Days Remaining</div><div class="amt">${daysInMonthNow - daysPassed}</div><div class="sub">days left in month</div></div>
+    </div>`;
+
+  // 2. PARETO
+  const catTotals = {};
+  realData.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + (+e.amount); });
+  const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const grandTotal = sortedCats.reduce((s, [, v]) => s + v, 0);
+  let cumulative = 0;
+  let paretoHTML = '<div class="ulist">';
+  sortedCats.forEach(([cat, amt]) => {
+    cumulative += amt;
+    const pctOfTotal = ((amt / grandTotal) * 100).toFixed(1);
+    const cumPct = ((cumulative / grandTotal) * 100).toFixed(1);
+    const isInTop80 = cumPct <= 80;
+    paretoHTML += `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(cat)}</span></div><div class="dc">${pctOfTotal}% of total</div></div><div class="uc"><b style="color:${isInTop80 ? 'var(--err)' : 'var(--muted)'}">₹${fmtAmt(amt)}</b><div class="dc">Cum: ${cumPct}%</div></div></div>`;
+  });
+  paretoHTML += '</div>';
+  $('analytics-pareto').innerHTML = `<div class="ibx okb" style="margin-bottom:10px">Categories marked in <b style="color:var(--err)">red</b> account for 80% of your spending.</div>` + paretoHTML;
+
+  // 3. WEEKDAY VS WEEKEND
+  let weekdayAmt = 0, weekendAmt = 0, weekdayCount = 0, weekendCount = 0;
+  realData.forEach(e => {
+    const day = new Date(e.date + 'T00:00:00').getDay(); 
+    if (day === 0 || day === 6) { weekendAmt += (+e.amount); weekendCount++; }
+    else { weekdayAmt += (+e.amount); weekdayCount++; }
+  });
+  const totAmt = weekdayAmt + weekendAmt;
+  const wdPct = totAmt ? ((weekdayAmt / totAmt) * 100).toFixed(1) : 0;
+  const wePct = totAmt ? ((weekendAmt / totAmt) * 100).toFixed(1) : 0;
+  const wdAvg = weekdayCount ? weekdayAmt / weekdayCount : 0;
+  const weAvg = weekendCount ? weekendAmt / weekendCount : 0;
+
+  $('analytics-weekday').innerHTML = `
+    <div class="pct-row"><span class="pct-label" style="min-width: 80px;">Weekdays</span><div class="pct-track"><div class="pct-fill" style="width:${wdPct}%; background:var(--p);"></div></div><span class="pct-pct">${wdPct}%</span><span class="pct-amt">₹${fmtAmt(weekdayAmt)}</span></div>
+    <div class="pct-row"><span class="pct-label" style="min-width: 80px;">Weekends</span><div class="pct-track"><div class="pct-fill" style="width:${wePct}%; background:var(--acc);"></div></div><span class="pct-pct">${wePct}%</span><span class="pct-amt">₹${fmtAmt(weekendAmt)}</span></div>
+    <div class="ibx" style="margin-top:12px">Avg transaction on weekends: <b>₹${fmtAmt(weAvg)}</b> vs weekdays: <b>₹${fmtAmt(wdAvg)}</b>.</div>`;
+
+  // 4. QUADRANT
+  const freqData = sortedCats.map(([cat, amt]) => ({ cat, amt, count: realData.filter(e => e.category === cat).length }));
+  const avgCount = freqData.reduce((s, d) => s + d.count, 0) / freqData.length;
+  const avgSpend = grandTotal / freqData.length;
+  const quadrants = { hh: [], hl: [], lh: [], ll: [] };
+  freqData.forEach(d => {
+    const highFreq = d.count >= avgCount;
+    const highAmt = d.amt >= avgSpend;
+    if (highFreq && highAmt) quadrants.hh.push(d);
+    else if (highFreq && !highAmt) quadrants.hl.push(d);
+    else if (!highFreq && highAmt) quadrants.lh.push(d);
+    else quadrants.ll.push(d);
+  });
+  const renderQuad = (title, color, arr) => {
+    if (!arr.length) return '';
+    return `<div style="margin-bottom:12px;"><div style="font-weight:700; font-size:.8rem; color:${color}; margin-bottom:4px;">${title}</div><div style="display:flex; flex-wrap:wrap; gap:4px;">${arr.map(d => `<span class="cb" style="font-size:.65rem; background:var(--sec); color:var(--txt);">${esc(d.cat)} (${d.count}×)</span>`).join('')}</div></div>`;
+  };
+  $('analytics-quadrant').innerHTML = renderQuad('🚨 High Frequency + High Cost', 'var(--err)', quadrants.hh) + renderQuad('💸 Low Frequency + High Cost', 'var(--warn)', quadrants.lh) + renderQuad('🐜 High Frequency + Low Cost', 'var(--info)', quadrants.hl) + renderQuad('✅ Low Frequency + Low Cost', 'var(--ok)', quadrants.ll);
+
+  // 5. SPLURGE VS FRUGAL
+  const dayTotals = {};
+  realData.forEach(e => { dayTotals[e.date] = (dayTotals[e.date] || 0) + (+e.amount); });
+  const dailyList = Object.entries(dayTotals).map(([date, amt]) => ({ date, amt, dow: new Date(date + 'T00:00:00').getDay() }));
+  const dowAverages = {}, dowCounts = {};
+  dailyList.forEach(d => {
+    dowAverages[d.dow] = (dowAverages[d.dow] || 0) + d.amt;
+    dowCounts[d.dow] = (dowCounts[d.dow] || 0) + 1;
+  });
+  Object.keys(dowAverages).forEach(k => { dowAverages[k] = dowAverages[k] / dowCounts[k]; });
+  const topSplurgeDay = Object.keys(dowAverages).sort((a, b) => dowAverages[b] - dowAverages[a])[0];
+  const mostFrugalDay = Object.keys(dowAverages).sort((a, b) => dowAverages[a] - dowAverages[b])[0];
+
+  $('analytics-splurge').innerHTML = `
+    <div class="grid g2" style="margin-bottom:0;">
+      <div class="sc e"><div class="lbl">Highest Splurge Day</div><div class="amt" style="font-size:1.1rem">${DOW[topSplurgeDay]}</div><div class="sub">Avg: ₹${fmtAmt(dowAverages[topSplurgeDay])} per day</div></div>
+      <div class="sc t"><div class="lbl">Most Frugal Day</div><div class="amt" style="font-size:1.1rem">${DOW[mostFrugalDay]}</div><div class="sub">Avg: ₹${fmtAmt(dowAverages[mostFrugalDay])} per day</div></div>
+    </div>`;
+
+  // 6. INFLATION
+  const grocData = (window.groceryPurchases || []).filter(g => new Date(g.date + 'T00:00:00').getFullYear() === yr);
+  if (!grocData.length) {
+    $('analytics-inflation').innerHTML = `<div class="es" style="padding:20px">No grocery data found for ${yr}.</div>`;
+  } else {
+    const itemRates = {};
+    grocData.forEach(g => {
+      const m = g.date.slice(0, 7);
+      const key = g.name;
+      if (!itemRates[key]) itemRates[key] = {};
+      if (!itemRates[key][m]) itemRates[key][m] = { total: 0, count: 0 };
+      const normRate = (g.amount / g.qty); 
+      itemRates[key][m].total += normRate;
+      itemRates[key][m].count++;
+    });
+    let inflationHTML = '<div class="ulist">';
+    let foundInflation = false;
+    Object.keys(itemRates).forEach(item => {
+      const months = Object.keys(itemRates[item]).sort();
+      if (months.length >= 2) {
+        const firstM = months[0], lastM = months[months.length - 1];
+        const firstRate = itemRates[item][firstM].total / itemRates[item][firstM].count;
+        const lastRate = itemRates[item][lastM].total / itemRates[item][lastM].count;
+        const pctChange = ((lastRate - firstRate) / firstRate) * 100;
+        if (Math.abs(pctChange) > 5) { 
+          foundInflation = true;
+          inflationHTML += `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(item)}</span></div><div class="dc">${monthLabel(firstM)} (₹${fmtAmt(firstRate)}) → ${monthLabel(lastM)} (₹${fmtAmt(lastRate)})</div></div><div class="uc"><b style="color:${pctChange > 0 ? 'var(--err)' : 'var(--ok)'}">${pctChange > 0 ? '↑' : '↓'} ${Math.abs(pctChange).toFixed(1)}%</b></div></div>`;
+        }
+      }
+    });
+    inflationHTML += '</div>';
+    $('analytics-inflation').innerHTML = foundInflation 
+      ? `<div class="ibx okb" style="margin-bottom:10px">Tracks price per unit change over the year.</div>` + inflationHTML
+      : '<div class="es" style="padding:20px">No significant price changes detected.</div>';
+  }
+};
+
 /* ═══════════════════════════════════════════════════════════════
    EXPOSE FUNCTIONS TO THE GLOBAL WINDOW (For HTML onclicks)
    ═══════════════════════════════════════════════════════════════ */
@@ -6563,3 +6847,4 @@ window.toggleMobileMenu = toggleMobileMenu;
 window.toggleAllRecordsDetails = toggleAllRecordsDetails;
 window.renderHistory = renderHistory;
 window.filterNoExpense = filterNoExpense;
+window.renderDataHealth = renderDataHealth;
