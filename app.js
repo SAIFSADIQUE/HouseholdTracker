@@ -9,6 +9,7 @@
    ═══════════════════════════════════════════════════════════════ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app-check.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
   initializeFirestore, getFirestore,
   persistentLocalCache, persistentMultipleTabManager,
@@ -43,6 +44,7 @@ try {
   _db = getFirestore(app);
 }
 export const db = _db;
+export const auth = getAuth(app);
 
 /* Firestore instances are now importable from every HTML page */
 
@@ -746,25 +748,19 @@ function resetSessionTimer(){
   }, getSessionMin() * 60000);
 }
 
-/* Attempt login — with single password (1432) */
-export async function attemptLogin(input){
-  const pass = String(input || '').trim();
-  if (pass === DEFAULT_PASSWORD){
-    localStorage.setItem(SESSION_USER, DEFAULT_USER);
-    localStorage.setItem(SESSION_PASS, pass);
-    touchSession();
-    resetSessionTimer();
-    startHeartbeat();
-    await upsertSessionDoc(DEFAULT_USER, pass, 'login');
-    if (_onLoginCallback) _onLoginCallback({ name: DEFAULT_USER, role: DEFAULT_ROLE });
+/* Attempt login — with Google Sign-In */
+export async function attemptLogin() {
+  try {
+    const provider = new GoogleAuthProvider();
+    const result = await signInWithPopup(auth, provider);
     
-    // Track the login
-    const device = navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Desktop';
-    trackUsage('logins', device);
-    
-    return { ok: true, name: DEFAULT_USER, role: DEFAULT_ROLE };
+    // Successfully logged in
+    if (_onLoginCallback) _onLoginCallback(result.user);
+    return { ok: true, user: result.user };
+  } catch (error) {
+    console.error("Auth Error:", error);
+    return { ok: false, message: error.message };
   }
-  return { ok: false, message: 'Incorrect password. Try again.' };
 }
 
 /* Logout — clears session on this device and marks Firestore doc */
@@ -779,83 +775,56 @@ export async function logout(reason){
 }
 
 /* Install session — call once from each page */
-export function installSession(onLogin, onLogout){
-  _onLoginCallback  = onLogin;
+export function installSession(onLogin, onLogout) {
+  _onLoginCallback = onLogin;
   _onLogoutCallback = onLogout;
 
-  // Global logout hook (used by header + sidebar buttons)
-  window.__householdLogout = function(reason){
-    logout(reason || 'manual');
-  };
-  window.__householdLogin = async function(pass){
-    return attemptLogin(pass);
+  // Global logout hook
+  window.__householdLogout = async function(reason){
+    await signOut(auth);
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_USER);
+    localStorage.removeItem(SESSION_PASS);
+    if (_onLogoutCallback) _onLogoutCallback(reason || 'manual');
   };
 
-  // Refresh session on any user activity
-  ACTIVITY_EVENTS.forEach(evt => {
-    document.addEventListener(evt, () => {
-      if (isLoggedIn()) {
-        touchSession();
-        resetSessionTimer();
+  // Listen for Auth State Changes
+  onAuthStateChanged(auth, (user) => {
+    const overlay = $('login-overlay');
+    if (user) {
+      // User is logged in
+      localStorage.setItem(SESSION_USER, user.displayName || user.email);
+      if (overlay) {
+        overlay.classList.remove('show');
+        setTimeout(() => { overlay.style.display = 'none'; }, 500);
       }
-    }, { passive: true });
-  });
-
-  // Wire the login overlay DOM
-  const overlay = $('login-overlay');
-  const input   = $('login-pass');
-  const err     = $('login-err');
-
-  if (!overlay || !input || !err) {
-    console.warn('installSession: login overlay elements missing');
-    return;
-  }
-
-  const trySubmit = async () => {
-    const btn = overlay.querySelector('button.bp');
-    if (btn) btn.disabled = true;
-    const res = await attemptLogin(input.value);
-    if (btn) btn.disabled = false;
-
-    if (res.ok){
-      overlay.classList.remove('show'); // Smooth fade out
-      input.value = '';
-      err.textContent = '';
-      setTimeout(() => { overlay.style.display = 'none'; }, 500); // Hide after fade
+      if (_onLoginCallback) _onLoginCallback(user);
     } else {
-      err.textContent = '❌ ' + res.message;
-      input.value = '';
-      input.focus();
+      // User is logged out
+      if (overlay) {
+        overlay.style.display = 'flex';
+        setTimeout(() => { overlay.classList.add('show'); }, 50);
+      }
     }
-  };
-
-  // Login button (find any primary button inside login-box)
-  const loginBtn = overlay.querySelector('.login-box button.bp');
-  if (loginBtn) loginBtn.onclick = trySubmit;
-
-  // Enter key
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') trySubmit();
   });
 
-  // Auto-submit when the correct password is typed
-  input.addEventListener('input', e => {
-    if (e.target.value === DEFAULT_PASSWORD) trySubmit();
-  });
+  // Wire the Login Overlay Buttons
+  const overlay = $('login-overlay');
+  if (!overlay) return;
 
-  // Boot: if already logged in, skip login
-  if (isLoggedIn()){
-    overlay.style.display = 'none'; // Hide immediately
-    overlay.classList.remove('show');
-    resetSessionTimer();
-    startHeartbeat();
-    if (onLogin) onLogin({ name: currentUser() || DEFAULT_USER, role: currentUserRole() });
-  } else {
-    overlay.style.display = 'flex';
-    setTimeout(() => {
-      overlay.classList.add('show'); // Smooth fade in
-      input.focus();
-    }, 50);
+  const loginBtn = overlay.querySelector('.login-btn');
+  if (loginBtn) {
+    loginBtn.onclick = async () => {
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing in...';
+      const res = await attemptLogin();
+      if (!res.ok) {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign in with Google';
+        const err = $('login-err');
+        if (err) err.textContent = '❌ ' + res.message;
+      }
+    };
   }
 }
 
