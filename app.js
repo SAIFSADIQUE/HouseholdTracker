@@ -884,7 +884,7 @@ export function installHeader(opts){
         ${userPhoto 
           ? `<img src="${userPhoto}" style="width:20px; height:20px; border-radius:50%; margin-right:4px; object-fit:cover;">` 
           : `<span style="font-size:14px; margin-right:4px;">👤</span>`}
-        <strong style="font-weight:600;">${esc(userName)}</strong>
+        <strong class="header-username" style="font-weight:600;">${esc(userName)}</strong>
       </div>
     `;
 

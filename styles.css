@@ -4312,3 +4312,10 @@ a.dc-pill:hover {
   padding: 0 6px;
   border-radius: 6px;
 }
+
+/* Hide the username text on mobile screens */
+@media (max-width: 900px) {
+  .header-username {
+    display: none !important;
+  }
+}
