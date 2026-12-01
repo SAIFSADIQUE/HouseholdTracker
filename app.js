@@ -792,7 +792,18 @@ export function installSession(onLogin, onLogout) {
   onAuthStateChanged(auth, (user) => {
     const overlay = $('login-overlay');
     if (user) {
-      // User is logged in
+      // ── ALLOWLIST CHECK ──
+      // Replace this with your exact Gmail address
+      const ALLOWED_EMAIL = "sadique.saif786@gmail.com"; 
+      
+      if (user.email !== ALLOWED_EMAIL) {
+        toast("❌ Access Denied. This account is not authorized.", "error");
+        signOut(auth); // Force logout
+        return;
+      }
+      // ─────────────────────
+
+      // User is logged in and authorized
       localStorage.setItem(SESSION_USER, user.displayName || user.email);
       if (overlay) {
         overlay.classList.remove('show');
