@@ -911,18 +911,6 @@ export function installHeader(opts){
         ${userChipHTML}
       </div>
     `;
-        ${pills}
-        <div class="si" title="Last activity on this page">
-          🕐 <span style="opacity:.75">Last:</span>
-          <strong id="last-activity">Syncing...</strong>
-        </div>
-        <button class="si" id="btn-sync-now" title="Force refresh from database" style="cursor:pointer; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); color:#fff; font-family:inherit;">
-          <span id="sync-icon" style="display:inline-block; transition: transform 0.5s;">🔄</span> Sync
-        </button>
-        <!-- Removed Calendar -->
-      </div>
-            <div class="sg sg-right"></div>
-    `;
 
     const logoutBtn = $('hh-logout-btn');
     if (logoutBtn) {
