@@ -925,12 +925,6 @@ export function installHeader(opts){
         setTimeout(() => { window.location.reload(); }, 600);
       };
     }
-
-    // Update Sidebar Brand Name
-    const sideNameEl = document.getElementById('sidebar-user-name');
-    if (sideNameEl && profile.name) {
-      sideNameEl.textContent = profile.name.split(' ')[0]; 
-    }
   };
 
   render();
