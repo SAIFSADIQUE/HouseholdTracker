@@ -793,7 +793,6 @@ export function installSession(onLogin, onLogout) {
     const overlay = $('login-overlay');
     if (user) {
       // ── ALLOWLIST CHECK ──
-      // Replace this with your exact Gmail address
       const ALLOWED_EMAIL = "sadique.saif786@gmail.com"; 
       
       if (user.email !== ALLOWED_EMAIL) {
@@ -805,11 +804,21 @@ export function installSession(onLogin, onLogout) {
 
       // User is logged in and authorized
       localStorage.setItem(SESSION_USER, user.displayName || user.email);
+      // Save the photo and name globally so the header can use it
+      window.__currentUserProfile = {
+        name: user.displayName || user.email,
+        photo: user.photoURL || '',
+        email: user.email
+      };
       if (overlay) {
         overlay.classList.remove('show');
         setTimeout(() => { overlay.style.display = 'none'; }, 500);
       }
-      if (_onLoginCallback) _onLoginCallback(user);
+      
+      // ── THE FIX: Wait for the auth token to be ready before firing the load ──
+      if (_onLoginCallback) {
+        setTimeout(() => { _onLoginCallback(user); }, 100); 
+      }
     } else {
       // User is logged out
       if (overlay) {
@@ -869,15 +878,39 @@ export function installHeader(opts){
   const userRole = currentUserRole();
 
   const render = () => {
-        // Header pills removed — moved to main dashboard in index.html
-    const pills = '';
+    const profile = window.__currentUserProfile || {};
+    const userName = profile.name || currentUser() || 'User';
+    const userPhoto = profile.photo;
 
-        banner.innerHTML = `
+    // Create the user chip HTML
+    const userChipHTML = `
+      <div class="si" style="padding-left: 4px; padding-right: 10px;">
+        ${userPhoto 
+          ? `<img src="${userPhoto}" style="width:20px; height:20px; border-radius:50%; margin-right:4px; object-fit:cover;">` 
+          : `<span style="font-size:14px; margin-right:4px;">👤</span>`}
+        <strong style="font-weight:600;">${esc(userName)}</strong>
+      </div>
+    `;
+
+    banner.innerHTML = `
       <div class="sg">
         <div class="si">
           <span class="dot dot-yellow" id="sync-dot"></span>
           <span id="sync-status">Connecting…</span>
         </div>
+        ${pills}
+        <div class="si" title="Last activity on this page">
+          🕐 <span style="opacity:.75">Last:</span>
+          <strong id="last-activity">Syncing...</strong>
+        </div>
+        <button class="si" id="btn-sync-now" title="Force refresh from database" style="cursor:pointer; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); color:#fff; font-family:inherit;">
+          <span id="sync-icon" style="display:inline-block; transition: transform 0.5s;">🔄</span> Sync
+        </button>
+      </div>
+      <div class="sg sg-right">
+        ${userChipHTML}
+      </div>
+    `;
         ${pills}
         <div class="si" title="Last activity on this page">
           🕐 <span style="opacity:.75">Last:</span>
@@ -911,7 +944,17 @@ export function installHeader(opts){
       setTimeout(() => { window.location.reload(); }, 600);
     };
   }
-  };
+
+  // ── UPDATE SIDEBAR BRAND NAME ──
+  const sideNameEl = document.getElementById('sidebar-user-name');
+  if (sideNameEl) {
+    const profile = window.__currentUserProfile || {};
+    if (profile.name) {
+      sideNameEl.textContent = profile.name.split(' ')[0]; 
+    }
+  }
+
+  }; // <-- This closes the render function
 
   render();
 
