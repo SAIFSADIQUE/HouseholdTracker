@@ -873,17 +873,12 @@ export function installHeader(opts){
   _headerCounters.clear();
   counters.forEach(c => _headerCounters.set(c.id, { ...c }));
 
-  // Build user chip
-  const userName = currentUser() || DEFAULT_USER;
-  const userRole = currentUserRole();
-
   const render = () => {
     const profile = window.__currentUserProfile || {};
     const userName = profile.name || currentUser() || 'User';
     const userPhoto = profile.photo;
-    const pills = ''; // <-- Define pills here to prevent the ReferenceError
+    const pills = ''; // <-- THIS WAS MISSING
 
-    // Create the user chip HTML
     const userChipHTML = `
       <div class="si" style="padding-left: 4px; padding-right: 10px;">
         ${userPhoto 
@@ -919,35 +914,27 @@ export function installHeader(opts){
         if (window.__householdLogout) window.__householdLogout('manual');
       };
     }
-	    const syncBtn = $('btn-sync-now');
-  if (syncBtn) {
-    syncBtn.onclick = async () => {
-      const icon = $('sync-icon');
-      if (icon) icon.style.transform = 'rotate(360deg)'; // Spin animation
+    
+    const syncBtn = $('btn-sync-now');
+    if (syncBtn) {
+      syncBtn.onclick = async () => {
+        const icon = $('sync-icon');
+        if (icon) icon.style.transform = 'rotate(360deg)';
+        localStorage.removeItem('cache_expenses');
+        localStorage.removeItem('cache_categories');
+        setTimeout(() => { window.location.reload(); }, 600);
+      };
+    }
 
-      // Clear the cache
-      localStorage.removeItem('cache_expenses');
-      localStorage.removeItem('cache_categories');
-
-      // Reload the page to force a fresh fetch
-      setTimeout(() => { window.location.reload(); }, 600);
-    };
-  }
-
-  // ── UPDATE SIDEBAR BRAND NAME ──
-  const sideNameEl = document.getElementById('sidebar-user-name');
-  if (sideNameEl) {
-    const profile = window.__currentUserProfile || {};
-    if (profile.name) {
+    // Update Sidebar Brand Name
+    const sideNameEl = document.getElementById('sidebar-user-name');
+    if (sideNameEl && profile.name) {
       sideNameEl.textContent = profile.name.split(' ')[0]; 
     }
-  }
-
-  }; // <-- This closes the render function
+  };
 
   render();
 
-  // Header brand name — update any document title elements if present
   document.querySelectorAll('[data-app-name]').forEach(el => {
     el.textContent = appName;
   });
