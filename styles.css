@@ -4314,16 +4314,51 @@ a.dc-pill:hover {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   MOBILE HEADER FIX (Force hide username text)
+   MOBILE HEADER OPTIMIZATION (Fit to Screen)
    ═══════════════════════════════════════════════════════════ */
 @media (max-width: 900px) {
-  /* Force the specific class to hide */
+  /* 1. Shrink the main header container */
+  .sync-banner {
+    padding: 0 6px !important;
+    gap: 4px !important;
+  }
+
+  /* 2. Shrink the individual pills */
+  .sync-banner .si {
+    padding: 2px 6px !important;
+    font-size: 0.65rem !important;
+    gap: 3px !important;
+  }
+
+  /* 3. Hide the text, keep the icons for Sync and Last Activity */
+  .sync-banner .si span:not(.dot):not(.header-username) {
+    /* We don't want to hide everything, just shrink the text */
+    font-size: 0.65rem !important;
+  }
+
+  /* 4. Hide the "Last:" text to save space, keeping the time */
+  .sync-banner .si span[style*="opacity"] {
+    display: none !important;
+  }
+
+  /* 5. Hide the "Sync" text, keep the icon */
+  #btn-sync-now {
+    padding: 2px 6px !important;
+  }
+  
+  /* 6. Hide the username text completely */
   .sync-banner .header-username {
     display: none !important;
   }
-  
-  /* Keep the user chip tight */
+
+  /* 7. Shrink the user chip padding */
   .sync-banner .si:last-child {
-    padding-right: 8px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  /* 8. Make sure the scrollbar is hidden entirely */
+  .sync-banner::-webkit-scrollbar { 
+    display: none !important; 
   }
 }
