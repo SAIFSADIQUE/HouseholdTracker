@@ -699,3 +699,33 @@ window.__onTabChange = (tabId) => {
     renderReconciliations();
   }
 };
+
+// ═══════════════════════════════════════════════════════════
+// MOBILE MENU TOGGLE (For Wealth.html)
+// ═══════════════════════════════════════════════════════════
+window.toggleMobileMenu = function() {
+  const sidebar = document.querySelector('.sidebar');
+  const backdrop = document.getElementById('mobile-backdrop');
+  
+  if (sidebar && backdrop) {
+    sidebar.classList.toggle('mobile-open');
+    backdrop.classList.toggle('show');
+  }
+};
+
+// Close menu when clicking a link on mobile
+document.addEventListener('DOMContentLoaded', () => {
+  const menuLinks = document.querySelectorAll('.side-nav .tb, .side-nav a');
+  menuLinks.forEach(link => {
+    link.addEventListener('click', () => {
+      if (window.innerWidth <= 900) {
+        const sidebar = document.querySelector('.sidebar');
+        const backdrop = document.getElementById('mobile-backdrop');
+        if (sidebar && sidebar.classList.contains('mobile-open')) {
+          sidebar.classList.remove('mobile-open');
+          backdrop.classList.remove('show');
+        }
+      }
+    });
+  });
+});
