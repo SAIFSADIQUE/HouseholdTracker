@@ -881,6 +881,7 @@ export function installHeader(opts){
     const profile = window.__currentUserProfile || {};
     const userName = profile.name || currentUser() || 'User';
     const userPhoto = profile.photo;
+    const pills = ''; // <-- Define pills here to prevent the ReferenceError
 
     // Create the user chip HTML
     const userChipHTML = `
