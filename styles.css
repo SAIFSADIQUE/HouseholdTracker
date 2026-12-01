@@ -4313,9 +4313,17 @@ a.dc-pill:hover {
   border-radius: 6px;
 }
 
-/* Hide the username text on mobile screens */
+/* ═══════════════════════════════════════════════════════════
+   MOBILE HEADER FIX (Force hide username text)
+   ═══════════════════════════════════════════════════════════ */
 @media (max-width: 900px) {
-  .header-username {
+  /* Force the specific class to hide */
+  .sync-banner .header-username {
     display: none !important;
+  }
+  
+  /* Keep the user chip tight */
+  .sync-banner .si:last-child {
+    padding-right: 8px !important;
   }
 }
