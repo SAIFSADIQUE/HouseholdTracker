@@ -6770,13 +6770,13 @@ window.renderDataHealth = function() {
       `;
     }).join('') + `</div>`;
   }
-};
 
   if (!spikes.length) $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
   else {
     $('health-spikes').innerHTML = `<div class="ulist">` + spikes.map(s => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(s.cat)}</span></div><div class="dc">Was ₹${fmtAmt(s.prev)} in ${prevYr}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(s.cur)}</b><div class="dc up">${s.pct}</div></div></div>`).join('') + `</div>`;
   }
 
+};
   // ═══════════════════════════════════════════════════════════
   // ADVANCED MODULES
   // ═══════════════════════════════════════════════════════════
