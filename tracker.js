@@ -6678,9 +6678,22 @@ window.renderDataHealth = function() {
       if (pct >= 50) spikes.push({ cat, cur, prev, pct: `+${pct.toFixed(0)}%` });
     }
   });
-  spikes.sort((a,b) => b.cur - a.cur);
+  spikes.sort((a,b) => b.cur - a.cur); // Sort by highest current spend
 
-  // 5. RENDER BASIC UI
+  // ── 5. CALCULATE DUPLICATES ──
+  const dupeMap = {};
+  // Use allData (including "No Expense" just in case, though it doesn't apply here)
+  realData.forEach(e => {
+    // Group by date + category
+    const key = `${e.date}|${e.category}`;
+    if (!dupeMap[key]) dupeMap[key] = [];
+    dupeMap[key].push(e);
+  });
+  
+  // Only keep groups with 2 or more entries
+  const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
+
+  // ── 6. RENDER UI ──
   $('health-cards').innerHTML = `
     <div class="sc ${missingPercent > 20 ? 'e' : 'o'}"><div class="lbl">Missing Dates</div><div class="amt">${missingDays}</div><div class="sub">${missingPercent}% of the year has no records</div></div>
     <div class="sc ${outliers.length > 0 ? 'w' : 'o'}"><div class="lbl">Abnormal Spending</div><div class="amt">${outliers.length}</div><div class="sub">Suspiciously high transactions</div></div>
@@ -6709,10 +6722,55 @@ window.renderDataHealth = function() {
     $('health-outliers').innerHTML = `<div class="ulist">` + outliers.map(e => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(e.category)}</span></div><div class="dc">${fmtDate(e.date)} · Avg is ₹${fmtAmt(e.avg)}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(e.amount)}</b></div></div>`).join('') + `</div>`;
   }
 
-  if (!averages.length) $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
-  else {
-    $('health-averages').innerHTML = `<div class="ulist">` + averages.map(a => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(a.category)}</span></div><div class="dc">${a.count} transaction(s)</div></div><div class="uc"><b style="color:var(--p)">₹${fmtAmt(a.avg)}</b></div></div>`).join('') + `</div>`;
+  if (!averages.length) {
+    $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
+  } else {
+    $('health-averages').innerHTML = `<div class="ulist">` + averages.map(a => `
+      <div class="urow">
+        <div class="ui">
+          <div class="pr"><span class="pn">${esc(a.category)}</span></div>
+          <div class="dc">${a.count} transaction(s)</div>
+        </div>
+        <div class="uc"><b style="color:var(--p)">₹${fmtAmt(a.avg)}</b></div>
+      </div>
+    `).join('') + `</div>`;
   }
+
+  // RENDER DUPLICATES
+  if (!duplicates.length) {
+    $('health-duplicates').innerHTML = '<div class="es" style="padding:20px">No duplicates found. Your data is clean! 🎉</div>';
+  } else {
+    $('health-duplicates').innerHTML = `<div class="ulist">` + duplicates.map(group => {
+      const cat = group[0].category;
+      const date = group[0].date;
+      const totalAmt = group.reduce((s, e) => s + (+e.amount || 0), 0);
+      const ids = group.map(e => `'${e.id}'`).join(','); // Comma separated IDs
+
+      return `
+        <div class="urow" style="flex-direction: column; align-items: stretch; gap: 8px; border-bottom: 2px dashed var(--bdr); padding-bottom: 12px; margin-bottom: 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <b style="color:var(--p)">${esc(cat)}</b> <span class="dc">on ${fmtDate(date)}</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span style="font-weight:800; color:var(--err);">₹${fmtAmt(totalAmt)}</span>
+              <button class="btn bp bxs" onclick="mergeRecords([${ids}], '${date}', '${escQ(cat)}')" type="button">🔗 Merge</button>
+            </div>
+          </div>
+          
+          <div style="background:var(--sec); padding: 8px; border-radius: 6px; font-size: 0.75rem;">
+            ${group.map((e, i) => `
+              <div style="display:flex; justify-content:space-between; border-bottom: ${i < group.length-1 ? '1px solid var(--bdr)' : 'none'}; padding: 4px 0;">
+                <span style="color:var(--muted)">₹${fmtAmt(e.amount)} ${e.note ? `· ${esc(e.note)}` : ''}</span>
+                <span class="dc">${e.paymentMode || 'UPI'}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('') + `</div>`;
+  }
+};
 
   if (!spikes.length) $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
   else {
@@ -6891,6 +6949,93 @@ window.loadMilkRecords = async function() {
   } catch (e) {
     console.warn("Manual milk fetch failed:", e);
   }
+};
+
+/* ═══════════════════════════════════════════════════════════
+   MERGE RECORDS LOGIC
+   ═══════════════════════════════════════════════════════════ */
+window.mergeRecords = async function(ids, date, category) {
+  if (!ids || ids.length < 2) return;
+
+  // 1. Find the records in the local array
+  const recordsToMerge = expenses.filter(e => ids.includes(e.id));
+  if (recordsToMerge.length < 2) return;
+
+  // 2. Calculate new merged values
+  const totalAmount = recordsToMerge.reduce((sum, e) => sum + (+e.amount || 0), 0);
+  
+  // Combine notes (filter out blanks)
+  const combinedNotes = recordsToMerge
+    .map(e => e.note)
+    .filter(n => n && n.trim() !== '')
+    .join(', ');
+
+  // 3. Confirm with the user
+  showConfirm(
+    '🔗 Merge Duplicates',
+    `<div class="ibx okb">
+      Merging <b>${recordsToMerge.length}</b> records for <b>${esc(category)}</b> on ${fmtDate(date)}.<br><br>
+      New Total: <b>₹${fmtAmt(totalAmount)}</b><br>
+      New Note: <b>${esc(combinedNotes || '(None)')}</b><br><br>
+      This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.
+    </div>`,
+    'Confirm Merge',
+    async () => {
+      setSyncStatus('saving');
+      
+      try {
+        // 4. Create the new merged record
+        const mergedData = {
+          date: date,
+          amount: totalAmount,
+          category: category,
+          note: combinedNotes,
+          paymentMode: recordsToMerge[0].paymentMode || 'UPI',
+          isMerged: true, // <-- The "M" Tag
+          mergedFrom: ids // Track what it came from
+        };
+
+        const res = await addRecord(COL.EXPENSE, mergedData, {
+          pillMsg: 'Records Merged', pillIcon: '🔗',
+          historyAction: ACT.CREATE,
+          historyData: { ...mergedData, merged: true }
+        });
+
+        if (res.ok) {
+          // 5. Delete the old records
+          for (const id of ids) {
+            await deleteRecord(COL.EXPENSE, id, { 
+              pillMsg: null, // Don't show a toast for every deletion
+              historyAction: ACT.DELETE,
+              historyData: { id, merged: true }
+            });
+          }
+
+          // 6. Update Local Cache and re-render
+          // Remove old
+          expenses = expenses.filter(e => !ids.includes(e.id));
+          // Add new
+          expenses.unshift({ id: res.id, ...mergedData, createdAt: new Date().toISOString() });
+          expenses.sort((a,b) => String(b.date).localeCompare(String(a.date)));
+          
+          try { localStorage.setItem('cache_expenses', JSON.stringify(expenses)); } catch(e) {}
+
+          toast('✅ Successfully merged into one record!', 'success');
+          
+          renderAll();
+          renderDashRecent();
+          renderDashboardTiles();
+          renderDataHealth(); // Refresh the health tab
+
+        }
+      } catch (err) {
+        toast('❌ Merge failed: ' + err.message, 'error');
+      } finally {
+        setSyncStatus('live');
+      }
+    },
+    'bp'
+  );
 };
 
 /* ═══════════════════════════════════════════════════════════════
