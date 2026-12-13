@@ -6942,9 +6942,23 @@ window.mergeRecords = async function(ids, date, category) {
   const recordsToMerge = expenses.filter(e => ids.includes(e.id));
   if (recordsToMerge.length < 2) return;
 
+  // 2. Calculate new merged values
   const totalAmount = recordsToMerge.reduce((sum, e) => sum + (+e.amount || 0), 0);
-  const combinedNotes = recordsToMerge.map(e => e.note).filter(n => n && n.trim() !== '').join(', ');
+  
+  // ── NEW: Build the combined note format (Amount:Note:Mode) ──
+  const combinedNotes = recordsToMerge.map(e => {
+    const amt = (+e.amount || 0);
+    const noteText = e.note ? e.note.trim() : 'No Note';
+    const mode = e.paymentMode || 'UPI';
+    return `${amt}:${noteText}:${mode}`;
+  }).join(', ');
 
+  // ── NEW: Combine Payment Modes ──
+  const uniqueModes = [...new Set(recordsToMerge.map(e => e.paymentMode || 'UPI'))];
+  // If there are multiple modes (e.g., Cash and UPI), join them with ' + '
+  const combinedMode = uniqueModes.length > 1 ? uniqueModes.join(' + ') : uniqueModes[0];
+
+  // 3. Confirm with the user
   showConfirm(
     '🔗 Merge Duplicates',
     `<div class="ibx okb">
@@ -6962,7 +6976,7 @@ window.mergeRecords = async function(ids, date, category) {
           amount: totalAmount,
           category: category,
           note: combinedNotes,
-          paymentMode: recordsToMerge[0].paymentMode || 'UPI',
+          paymentMode: combinedMode,
           isMerged: true,
           mergedFrom: ids
         };

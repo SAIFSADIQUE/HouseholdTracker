@@ -335,16 +335,28 @@ export function setHeaderLastActivity(iso){
 export function pmBadge(mode){
   if (!mode) return '<span class="pm-badge pm-none">—</span>';
   const m = mode.toLowerCase();
-  const cls  = m.includes('upi')  ? 'pm-upi'
-             : m.includes('cash') ? 'pm-cash'
-             : m.includes('card') ? 'pm-card'
-             : m.includes('bank') ? 'pm-bank'
-             : 'pm-none';
-  const icon = m.includes('upi')  ? '📱'
-             : m.includes('cash') ? '💵'
-             : m.includes('card') ? '💳'
-             : m.includes('bank') ? '🏦'
-             : '💳';
+  
+  let cls = 'pm-none';
+  let icon = '💳';
+
+  // Check for combined modes first
+  if (m.includes('+')) {
+    cls = 'pm-upi'; // Or you can create a specific 'pm-multi' class in CSS
+    icon = '🔀';
+  } else if (m.includes('upi')) {
+    cls = 'pm-upi';
+    icon = '📱';
+  } else if (m.includes('cash')) {
+    cls = 'pm-cash';
+    icon = '💵';
+  } else if (m.includes('card')) {
+    cls = 'pm-card';
+    icon = '💳';
+  } else if (m.includes('bank')) {
+    cls = 'pm-bank';
+    icon = '🏦';
+  }
+
   return `<span class="pm-badge ${cls}">${icon} ${esc(mode)}</span>`;
 }
 
