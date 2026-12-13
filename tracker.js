@@ -6721,28 +6721,7 @@ window.renderDataHealth = function() {
     $('health-missing').innerHTML = html;
   }
 
-  // Outliers render
-  if (!outliers.length) $('health-outliers').innerHTML = '<div class="es" style="padding:20px">No abnormal spending found. 🎉</div>';
-  else {
-    $('health-outliers').innerHTML = `<div class="ulist">` + outliers.map(e => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(e.category)}</span></div><div class="dc">${fmtDate(e.date)} · Avg is ₹${fmtAmt(e.avg)}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(e.amount)}</b></div></div>`).join('') + `</div>`;
-  }
-
-  // Averages render
-  if (!averages.length) {
-    $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
-  } else {
-    $('health-averages').innerHTML = `<div class="ulist">` + averages.map(a => `
-      <div class="urow">
-        <div class="ui">
-          <div class="pr"><span class="pn">${esc(a.category)}</span></div>
-          <div class="dc">${a.count} transaction(s)</div>
-        </div>
-        <div class="uc"><b style="color:var(--p)">₹${fmtAmt(a.avg)}</b></div>
-      </div>
-    `).join('') + `</div>`;
-  }
-
-  // Duplicates render
+  // RENDER DUPLICATES (Moved Here)
   if (!duplicates.length) {
     $('health-duplicates').innerHTML = '<div class="es" style="padding:20px">No duplicates found. Your data is clean! 🎉</div>';
   } else {
@@ -6775,6 +6754,27 @@ window.renderDataHealth = function() {
         </div>
       `;
     }).join('') + `</div>`;
+  }
+
+  // Outliers render
+  if (!outliers.length) $('health-outliers').innerHTML = '<div class="es" style="padding:20px">No abnormal spending found. 🎉</div>';
+  else {
+    $('health-outliers').innerHTML = `<div class="ulist">` + outliers.map(e => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(e.category)}</span></div><div class="dc">${fmtDate(e.date)} · Avg is ₹${fmtAmt(e.avg)}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(e.amount)}</b></div></div>`).join('') + `</div>`;
+  }
+
+  // Averages render
+  if (!averages.length) {
+    $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
+  } else {
+    $('health-averages').innerHTML = `<div class="ulist">` + averages.map(a => `
+      <div class="urow">
+        <div class="ui">
+          <div class="pr"><span class="pn">${esc(a.category)}</span></div>
+          <div class="dc">${a.count} transaction(s)</div>
+        </div>
+        <div class="uc"><b style="color:var(--p)">₹${fmtAmt(a.avg)}</b></div>
+      </div>
+    `).join('') + `</div>`;
   }
 
   // Spikes render
