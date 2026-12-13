@@ -389,6 +389,20 @@ function startPageListeners(){
     renderAll();
     renderCombinedReport();
   });
+  
+  // NEW: Force reload function for Water
+async function loadWaterRecords() {
+  try {
+    const { getDocs, collection } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js");
+    const snap = await getDocs(collection(db, 'water_purchases'));
+    waterPurchases = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+                              .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+    renderWaterTab();
+    renderLastActivity();
+  } catch (e) {
+    console.warn("Manual water fetch failed:", e);
+  }
+}
 
   // ── Water payment modes ──
   // ── Water payment modes ──
@@ -498,8 +512,8 @@ function renderTabContent(tabId){
     case 'export':      updateBackupStatusUI(); break;
     case 'rent':        renderRentTab(); break;
     case 'electricity': renderElectricityTab(); break;
-    case 'water':       renderWaterTab(); break;
-    case 'milk':        renderMilkTab(); break;
+    case 'water':       loadWaterRecords(); renderWaterTab(); break;
+    case 'milk':        loadMilkRecords(); renderMilkTab(); break;
     case 'settings':    
       renderSettingsUI(); 
       // Set the date picker to local IST date before loading stats
@@ -4890,6 +4904,19 @@ subscribeCollection('milk_records', rows => {
   if ($('tab-milk').classList.contains('active')) renderMilkTab();
   renderLastActivity(); // Update the "Last Activity" label
 });
+
+// NEW: Force reload function
+async function loadMilkRecords() {
+  try {
+    const { getDocs, collection } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js");
+    const snap = await getDocs(collection(db, 'milk_records'));
+    milkRecords = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+                          .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+    renderMilkTab();
+  } catch (e) {
+    console.warn("Manual milk fetch failed:", e);
+  }
+}
 
 window.recalcMilk = function() {
   // Auto-calculation is disabled. Amount is now manual.
