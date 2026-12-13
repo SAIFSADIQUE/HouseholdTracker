@@ -792,6 +792,10 @@ export function installSession(onLogin, onLogout) {
   onAuthStateChanged(auth, (user) => {
     const overlay = $('login-overlay');
     if (user) {
+      
+      // ── FIX 1: Restart the inactivity timer ──
+      resetSessionTimer(); 
+      // ────────────────────────────────────────
       // ── ALLOWLIST CHECK ──
       const ALLOWED_EMAIL = "sadique.saif786@gmail.com"; 
       

@@ -354,8 +354,13 @@ async function loadCategories() {
 }
 
 function startPageListeners(){
+  // ── RUN HISTORY CLEANUP ──
+  if (typeof checkAutoClearHistory === 'function') {
+    checkAutoClearHistory();
+  }
+  // ──────────────────────────
 
-    // ── Expenses ── (One-shot fetch)
+  // ── Expenses ── (One-shot fetch)
   loadExpenses();
 
       // ── Categories ── (Fetched once to save quota)
