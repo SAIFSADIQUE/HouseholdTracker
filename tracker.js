@@ -6986,7 +6986,6 @@ window.mergeRecords = async function(ids, date, category) {
       ? `<div class="ibx okb" style="margin-bottom:10px">Tracks price per unit change over the year.</div>` + inflationHTML
       : '<div class="es" style="padding:20px">No significant price changes detected.</div>';
   }
-};
 
 /* ═══════════════════════════════════════════════════════════
    FORCE RELOAD HELPERS (To fix missing data on tab switch)
