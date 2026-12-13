@@ -6856,6 +6856,43 @@ window.renderDataHealth = function() {
   }
 };
 
+/* ═══════════════════════════════════════════════════════════
+   FORCE RELOAD HELPERS (To fix missing data on tab switch)
+   ═══════════════════════════════════════════════════════════ */
+window.loadWaterRecords = async function() {
+  try {
+    const { getDocs, collection } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js");
+    const snap = await getDocs(collection(db, 'water_purchases'));
+    waterPurchases = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+                              .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+    
+    // Update the UI if we are currently on the water tab
+    if (document.getElementById('tab-water').classList.contains('active')) {
+      renderWaterTab();
+    }
+    renderLastActivity();
+  } catch (e) {
+    console.warn("Manual water fetch failed:", e);
+  }
+};
+
+window.loadMilkRecords = async function() {
+  try {
+    const { getDocs, collection } = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js");
+    const snap = await getDocs(collection(db, 'milk_records'));
+    milkRecords = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+                          .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+    
+    // Update the UI if we are currently on the milk tab
+    if (document.getElementById('tab-milk').classList.contains('active')) {
+      renderMilkTab();
+    }
+    renderLastActivity();
+  } catch (e) {
+    console.warn("Manual milk fetch failed:", e);
+  }
+};
+
 /* ═══════════════════════════════════════════════════════════════
    EXPOSE FUNCTIONS TO THE GLOBAL WINDOW (For HTML onclicks)
    ═══════════════════════════════════════════════════════════════ */
@@ -6880,3 +6917,4 @@ window.toggleAllRecordsDetails = toggleAllRecordsDetails;
 window.renderHistory = renderHistory;
 window.filterNoExpense = filterNoExpense;
 window.renderDataHealth = renderDataHealth;
+
