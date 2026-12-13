@@ -796,8 +796,23 @@ export function installSession(onLogin, onLogout) {
       const ALLOWED_EMAIL = "sadique.saif786@gmail.com"; 
       
       if (user.email !== ALLOWED_EMAIL) {
+        // 1. Show Toast
         toast("❌ Access Denied. This account is not authorized.", "error");
-        signOut(auth); // Force logout
+        
+        // 2. Reset the UI IMMEDIATELY (before signing out)
+        const loginBtn = overlay ? overlay.querySelector('.login-btn') : null;
+        const errMsg = overlay ? overlay.querySelector('.login-err') : null;
+        
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20" alt="Google"> Sign in with Google';
+        }
+        if (errMsg) {
+          errMsg.textContent = "❌ Unauthorized Access. Please use the owner's account.";
+        }
+
+        // 3. Now sign out
+        signOut(auth); 
         return;
       }
       // ─────────────────────
