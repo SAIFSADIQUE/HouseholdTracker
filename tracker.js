@@ -6586,7 +6586,6 @@ function updateTileStyleUI() {
    ═══════════════════════════════════════════════════════════ */
 window.renderDataHealth = function() {
   const yrSelect = $('health-year');
-  
   if (yrSelect.options.length === 0) {
     const yrs = [...new Set(expenses.map(e => new Date(e.date + 'T00:00:00').getFullYear()))].sort((a,b) => b - a);
     const cy = new Date().getFullYear();
@@ -6596,23 +6595,18 @@ window.renderDataHealth = function() {
 
   const yr = parseInt(yrSelect.value);
   const prevYr = yr - 1;
-  
   const allData = expenses.filter(e => new Date(e.date + 'T00:00:00').getFullYear() === yr);
   const realData = allData.filter(e => e.category !== 'No Expense');
   const prevData = expenses.filter(e => new Date(e.date + 'T00:00:00').getFullYear() === prevYr && e.category !== 'No Expense');
   
   if (!allData.length) {
-    $('health-cards').innerHTML = `<div class="es" style="grid-column: 1/-1">No records found for ${yr}.</div>`;
-    $('health-missing').innerHTML = ''; $('health-outliers').innerHTML = '';
-    $('health-averages').innerHTML = ''; $('health-spikes').innerHTML = '';
-    $('health-duplicates').innerHTML = '';
-    $('analytics-burnrate').innerHTML = ''; $('analytics-pareto').innerHTML = '';
-    $('analytics-weekday').innerHTML = ''; $('analytics-quadrant').innerHTML = '';
-    $('analytics-splurge').innerHTML = ''; $('analytics-inflation').innerHTML = '';
+    ['health-cards','health-missing','health-outliers','health-averages','health-spikes','health-duplicates','analytics-burnrate','analytics-pareto','analytics-weekday','analytics-quadrant','analytics-splurge','analytics-inflation'].forEach(id => {
+      if ($(id)) $(id).innerHTML = id === 'health-cards' ? `<div class="es" style="grid-column: 1/-1">No records found for ${yr}.</div>` : '';
+    });
     return;
   }
 
-  // 1. MISSING DAYS
+  // (Missing Days, Anomalies, Averages, Spikes, Duplicates logic remains exactly the same as you had it)
   const daysInMonth = [31, (yr%4===0 && yr%100!==0)||(yr%400===0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   let expectedDays = 0;
   const recordedDays = new Set(allData.map(e => e.date)); 
@@ -6631,7 +6625,6 @@ window.renderDataHealth = function() {
   const missingDays = missingDates.length;
   const missingPercent = ((missingDays / expectedDays) * 100).toFixed(1);
 
-  // 2. ANOMALIES
   const catAmounts = {};
   realData.forEach(e => {
     if (!catAmounts[e.category]) catAmounts[e.category] = [];
@@ -6653,7 +6646,6 @@ window.renderDataHealth = function() {
   });
   outliers.sort((a,b) => b.amount - a.amount);
 
-  // 3. AVERAGES
   const catStats = {};
   realData.forEach(e => {
     if (!catStats[e.category]) catStats[e.category] = { total: 0, count: 0 };
@@ -6664,7 +6656,6 @@ window.renderDataHealth = function() {
     category: cat, avg: catStats[cat].total / catStats[cat].count, count: catStats[cat].count
   })).sort((a,b) => b.avg - a.avg).slice(0, 10);
 
-  // 4. YOY SPIKES
   const curCatTotals = {};
   realData.forEach(e => { curCatTotals[e.category] = (curCatTotals[e.category] || 0) + (+e.amount); });
   const prevCatTotals = {};
@@ -6681,7 +6672,6 @@ window.renderDataHealth = function() {
   });
   spikes.sort((a,b) => b.cur - a.cur);
 
-  // ── 5. CALCULATE DUPLICATES ──
   const dupeMap = {};
   realData.forEach(e => {
     const key = `${e.date}|${e.category}`;
@@ -6690,7 +6680,7 @@ window.renderDataHealth = function() {
   });
   const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
 
-  // ── 6. RENDER UI ──
+  // RENDER UI
   $('health-cards').innerHTML = `
     <div class="sc ${missingPercent > 20 ? 'e' : 'o'}"><div class="lbl">Missing Dates</div><div class="amt">${missingDays}</div><div class="sub">${missingPercent}% of the year has no records</div></div>
     <div class="sc ${outliers.length > 0 ? 'w' : 'o'}"><div class="lbl">Abnormal Spending</div><div class="amt">${outliers.length}</div><div class="sub">Suspiciously high transactions</div></div>
@@ -6733,7 +6723,6 @@ window.renderDataHealth = function() {
     `).join('') + `</div>`;
   }
 
-  // RENDER DUPLICATES
   if (!duplicates.length) {
     $('health-duplicates').innerHTML = '<div class="es" style="padding:20px">No duplicates found. Your data is clean! 🎉</div>';
   } else {
@@ -6768,7 +6757,6 @@ window.renderDataHealth = function() {
     }).join('') + `</div>`;
   }
 
-  // RENDER SPIKES
   if (!spikes.length) {
     $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
   } else {
