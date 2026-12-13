@@ -6706,11 +6706,33 @@ window.renderDataHealth = function() {
   });
   spikes.sort((a,b) => b.cur - a.cur);
 
-  // 5. DUPLICATES (with Filters)
+  // 5. DUPLICATES (with Filters & Counts)
   const filterCat = $('dupe-filter-cat')?.value || '';
   const filterMon = $('dupe-filter-month')?.value || '';
   const filterYr  = $('dupe-filter-year')?.value || '';
 
+  // Build lookup counts for ALL duplicates (ignoring filters) to show in dropdowns
+  const allDupeCounts = {};
+  const allDupeMap = {};
+  realData.forEach(e => {
+    const key = `${e.date}|${e.category}`;
+    if (!allDupeMap[key]) allDupeMap[key] = [];
+    allDupeMap[key].push(e);
+  });
+  Object.values(allDupeMap).forEach(arr => {
+    if (arr.length > 1) allDupeCounts[arr[0].category] = (allDupeCounts[arr[0].category] || 0) + 1;
+  });
+
+  // Update Dropdown Counts
+  if (dCatSel) {
+    Array.from(dCatSel.options).forEach(opt => {
+      if (!opt.value) return;
+      const count = allDupeCounts[opt.value] || 0;
+      opt.textContent = `${opt.value} (${count} dupes)`;
+    });
+  }
+
+  // Filter the duplicates
   const dupeMap = {};
   realData.forEach(e => {
     // Apply Filters
@@ -6725,10 +6747,17 @@ window.renderDataHealth = function() {
   });
   
   const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
+  
+  // Update Total Badge
+  if ($('dupe-total-badge')) $('dupe-total-badge').textContent = duplicates.length;
 
   // 6. RENDER UI
   $('health-cards').innerHTML = `
-    <div class="sc ${missingPercent > 20 ? 'e' : 'o'}"><div class="lbl">Missing Dates</div><div class="amt">${missingDays}</div><div class="sub">${missingPercent}% of the year has no records</div></div>
+    <div class="sc ${missingPercent > 20 ? 'e' : 'o'}" onclick="toggleMissingDates()" style="cursor:pointer;" title="Click to view missing dates">
+      <div class="lbl">Missing Dates</div>
+      <div class="amt">${missingDays}</div>
+      <div class="sub">${missingPercent}% of the year has no records</div>
+    </div>
     <div class="sc ${outliers.length > 0 ? 'w' : 'o'}"><div class="lbl">Abnormal Spending</div><div class="amt">${outliers.length}</div><div class="sub">Suspiciously high transactions</div></div>
     <div class="sc ${spikes.length > 0 ? 'm' : 'o'}"><div class="lbl">YoY Spikes</div><div class="amt">${spikes.length}</div><div class="sub">Categories up 50%+ vs ${prevYr}</div></div>
     <div class="sc"><div class="lbl">Total Days Scanned</div><div class="amt">${expectedDays}</div><div class="sub">${recordedDays.size} days recorded</div></div>
@@ -6991,21 +7020,26 @@ window.mergeRecords = async function(ids, date, category) {
   // 3. Confirm with the user
   showConfirm(
     '🔗 Merge Duplicates',
-    `<div class="ibx okb">
+    `<div class="ibx okb" style="margin-bottom:12px">
       Merging <b>${recordsToMerge.length}</b> records for <b>${esc(category)}</b> on ${fmtDate(date)}.<br><br>
-      New Total: <b>₹${fmtAmt(totalAmount)}</b><br>
-      New Note: <b>${esc(combinedNotes || '(None)')}</b><br><br>
-      This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.
-    </div>`,
+      New Total: <b>₹${fmtAmt(totalAmount)}</b>
+    </div>
+    <div class="fg2">
+      <label>Edit Note</label>
+      <textarea id="merge-edit-note" class="fc2" rows="3">${esc(combinedNotes)}</textarea>
+    </div>
+    <p style="font-size:.78rem;color:var(--muted);margin-top:8px">This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.</p>`,
     'Confirm Merge',
     async () => {
+      // Read the edited note from the textarea
+      const finalNote = ($('merge-edit-note')?.value || '').trim();
       setSyncStatus('saving');
       try {
         const mergedData = {
           date: date,
           amount: totalAmount,
           category: category,
-          note: combinedNotes,
+          note: finalNote,
           paymentMode: combinedMode,
           isMerged: true,
           mergedFrom: ids
@@ -7083,6 +7117,13 @@ window.loadMilkRecords = async function() {
     renderLastActivity();
   } catch (e) {
     console.warn("Manual milk fetch failed:", e);
+  }
+};
+
+window.toggleMissingDates = function() {
+  const panel = $('missing-dates-panel');
+  if (panel) {
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
   }
 };
 
