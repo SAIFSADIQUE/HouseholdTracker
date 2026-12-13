@@ -1091,7 +1091,9 @@ export const ACT = {
   // Grocery-specific
   GROC_ADD:    { key:'groc_add',    icon:'🛒', label:'Purchase Added',  badge:'hb-cat' },
   GROC_EDIT:   { key:'groc_edit',   icon:'✏️', label:'Purchase Edited', badge:'hb-u'   },
-  GROC_DEL:    { key:'groc_del',    icon:'🗑️', label:'Purchase Deleted',badge:'hb-d'   }
+  GROC_DEL:    { key:'groc_del',    icon:'🗑️', label:'Purchase Deleted',badge:'hb-d'   },
+  // Merge-specific
+  MERGE:       { key:'merge',       icon:'🔗', label:'Records Merged',  badge:'hb-u'   }
 };
 
 export async function logHistory(act, data){

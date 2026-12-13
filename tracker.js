@@ -621,7 +621,10 @@ function renderDashRecent(){
     ? recent.map((e,i) => `<tr>
         <td data-label="#">${i+1}</td>
         <td data-label="Date" class="dc">${fmtDate(e.date)}</td>
-        <td data-label="Category"><span class="cb">${esc(e.category)}</span></td>
+        <td data-label="Category">
+          <span class="cb">${esc(e.category)}</span>
+          ${e.isMerged ? '<span class="cb" style="background:var(--warn); color:#fff; margin-left:4px; font-size:0.6rem; padding:2px 4px;" title="Merged Record">M</span>' : ''}
+        </td>
         <td data-label="Amount" class="amc">₹${fmtAmt(e.amount)}</td>
         <td data-label="Mode">${e.category === 'No Expense' ? '<span class="dc">—</span>' : pmBadge(e.paymentMode)}</td>
         <td data-label="Note" class="nc">${esc(e.note || '—')}</td>
@@ -777,7 +780,10 @@ function renderRecordsTable(tbodyId, rows, offset){
     tb.innerHTML = rows.map((e,i) => `<tr>
     <td data-label="#">${offset + i + 1}</td>
     <td data-label="Date" class="dc">${fmtDate(e.date)}</td>
-    <td data-label="Category"><span class="cb">${esc(e.category)}</span></td>
+    <td data-label="Category">
+      <span class="cb">${esc(e.category)}</span>
+      ${e.isMerged ? '<span class="cb" style="background:var(--warn); color:#fff; margin-left:4px; font-size:0.6rem; padding:2px 4px;" title="Merged Record">M</span>' : ''}
+    </td>
     <td data-label="Amount" class="amc">₹${fmtAmt(e.amount)}</td>
     <td data-label="Note" class="nc">${esc(e.note || '—')}</td>
     <td data-label="Actions"><div class="ab">
@@ -880,7 +886,10 @@ function renderAllRecordsTable(rows, offset){
       <td><input type="checkbox" data-id="${e.id}" ${checked} onchange="toggleRowSel(this,'${e.id}')"/></td>
       <td data-label="#">${offset + i + 1}</td>
       <td data-label="Date" class="dc">${fmtDate(e.date)}</td>
-      <td data-label="Category"><span class="cb">${esc(e.category)}</span></td>
+      <td data-label="Category">
+        <span class="cb">${esc(e.category)}</span>
+        ${e.isMerged ? '<span class="cb" style="background:var(--warn); color:#fff; margin-left:4px; font-size:0.6rem; padding:2px 4px;" title="Merged Record">M</span>' : ''}
+      </td>
       <td data-label="Amount" class="amc">₹${fmtAmt(e.amount)}</td>
       <td data-label="Mode">${pmBadge(e.paymentMode)}</td>
       <td data-label="Note" class="nc">${esc(e.note || '—')}</td>
@@ -2038,7 +2047,10 @@ function renderHistory(){
       detail = d.bulk
         ? `Bulk deleted <strong>${d.count}</strong> record(s) totalling <strong>₹${fmtAmt(d.totalAmount)}</strong>${d.reason ? ` · Reason: <em>${esc(d.reason)}</em>` : ''}`
         : `${fmtDate(d.date||'')} — <strong>${esc(d.category||'')}</strong> — ₹${fmtAmt(d.amount)}${d.reason ? ` · Reason: <em>${esc(d.reason)}</em>` : ''}`;
-    } else if (h.action === 'cat_add')    detail = `New: <strong>${esc(d.name||'')}</strong>`;
+    } else if (h.action === 'merge') {
+      detail = `🔗 Merged <strong>${d.mergedCount || 2}</strong> records for <strong>${esc(d.category || '')}</strong> into one entry of <strong>₹${fmtAmt(d.amount)}</strong> on ${fmtDate(d.date||'')}${d.note ? ` · New Note: ${esc(d.note)}` : ''}`;
+    }
+    else if (h.action === 'cat_add')    detail = `New: <strong>${esc(d.name||'')}</strong>`;
     else if (h.action === 'cat_edit')     detail = `<strong>${esc(d.from||'')}</strong> → <strong>${esc(d.to||'')}</strong>`;
     else if (h.action === 'cat_delete')   detail = `Deleted: <strong>${esc(d.name||'')}</strong>`;
     else if (h.action === 'backup') {
@@ -6820,8 +6832,14 @@ window.mergeRecords = async function(ids, date, category) {
 
         const res = await addRecord(COL.EXPENSE, mergedData, {
           pillMsg: 'Records Merged', pillIcon: '🔗',
-          historyAction: ACT.CREATE,
-          historyData: { ...mergedData, merged: true }
+          historyAction: ACT.MERGE,
+          historyData: { 
+            date: date, 
+            category: category, 
+            amount: totalAmount, 
+            note: combinedNotes,
+            mergedCount: recordsToMerge.length 
+          }
         });
 
         if (res.ok) {
