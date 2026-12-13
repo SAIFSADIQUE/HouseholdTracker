@@ -6606,7 +6606,7 @@ window.renderDataHealth = function() {
     return;
   }
 
-  // (Missing Days, Anomalies, Averages, Spikes, Duplicates logic remains exactly the same as you had it)
+  // 1. MISSING DAYS
   const daysInMonth = [31, (yr%4===0 && yr%100!==0)||(yr%400===0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   let expectedDays = 0;
   const recordedDays = new Set(allData.map(e => e.date)); 
@@ -6625,6 +6625,7 @@ window.renderDataHealth = function() {
   const missingDays = missingDates.length;
   const missingPercent = ((missingDays / expectedDays) * 100).toFixed(1);
 
+  // 2. ANOMALIES
   const catAmounts = {};
   realData.forEach(e => {
     if (!catAmounts[e.category]) catAmounts[e.category] = [];
@@ -6646,6 +6647,7 @@ window.renderDataHealth = function() {
   });
   outliers.sort((a,b) => b.amount - a.amount);
 
+  // 3. AVERAGES
   const catStats = {};
   realData.forEach(e => {
     if (!catStats[e.category]) catStats[e.category] = { total: 0, count: 0 };
@@ -6656,6 +6658,7 @@ window.renderDataHealth = function() {
     category: cat, avg: catStats[cat].total / catStats[cat].count, count: catStats[cat].count
   })).sort((a,b) => b.avg - a.avg).slice(0, 10);
 
+  // 4. YOY SPIKES
   const curCatTotals = {};
   realData.forEach(e => { curCatTotals[e.category] = (curCatTotals[e.category] || 0) + (+e.amount); });
   const prevCatTotals = {};
@@ -6672,6 +6675,7 @@ window.renderDataHealth = function() {
   });
   spikes.sort((a,b) => b.cur - a.cur);
 
+  // 5. DUPLICATES
   const dupeMap = {};
   realData.forEach(e => {
     const key = `${e.date}|${e.category}`;
@@ -6680,7 +6684,7 @@ window.renderDataHealth = function() {
   });
   const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
 
-  // RENDER UI
+  // 6. RENDER UI
   $('health-cards').innerHTML = `
     <div class="sc ${missingPercent > 20 ? 'e' : 'o'}"><div class="lbl">Missing Dates</div><div class="amt">${missingDays}</div><div class="sub">${missingPercent}% of the year has no records</div></div>
     <div class="sc ${outliers.length > 0 ? 'w' : 'o'}"><div class="lbl">Abnormal Spending</div><div class="amt">${outliers.length}</div><div class="sub">Suspiciously high transactions</div></div>
@@ -6688,6 +6692,7 @@ window.renderDataHealth = function() {
     <div class="sc"><div class="lbl">Total Days Scanned</div><div class="amt">${expectedDays}</div><div class="sub">${recordedDays.size} days recorded</div></div>
   `;
 
+  // Missing Dates render
   if (!missingDates.length) $('health-missing').innerHTML = '<div class="es" style="padding:20px">Perfect! You have a record for every single day. 🎉</div>';
   else {
     const grouped = {};
@@ -6704,11 +6709,13 @@ window.renderDataHealth = function() {
     $('health-missing').innerHTML = html;
   }
 
+  // Outliers render
   if (!outliers.length) $('health-outliers').innerHTML = '<div class="es" style="padding:20px">No abnormal spending found. 🎉</div>';
   else {
     $('health-outliers').innerHTML = `<div class="ulist">` + outliers.map(e => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(e.category)}</span></div><div class="dc">${fmtDate(e.date)} · Avg is ₹${fmtAmt(e.avg)}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(e.amount)}</b></div></div>`).join('') + `</div>`;
   }
 
+  // Averages render
   if (!averages.length) {
     $('health-averages').innerHTML = '<div class="es" style="padding:20px">No data yet.</div>';
   } else {
@@ -6723,6 +6730,7 @@ window.renderDataHealth = function() {
     `).join('') + `</div>`;
   }
 
+  // Duplicates render
   if (!duplicates.length) {
     $('health-duplicates').innerHTML = '<div class="es" style="padding:20px">No duplicates found. Your data is clean! 🎉</div>';
   } else {
@@ -6757,6 +6765,7 @@ window.renderDataHealth = function() {
     }).join('') + `</div>`;
   }
 
+  // Spikes render
   if (!spikes.length) {
     $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
   } else {
@@ -6773,6 +6782,74 @@ window.renderDataHealth = function() {
       </div>
     `).join('') + `</div>`;
   }
+};
+
+/* ═══════════════════════════════════════════════════════════
+   MERGE RECORDS LOGIC
+   ═══════════════════════════════════════════════════════════ */
+window.mergeRecords = async function(ids, date, category) {
+  if (!ids || ids.length < 2) return;
+
+  const recordsToMerge = expenses.filter(e => ids.includes(e.id));
+  if (recordsToMerge.length < 2) return;
+
+  const totalAmount = recordsToMerge.reduce((sum, e) => sum + (+e.amount || 0), 0);
+  const combinedNotes = recordsToMerge.map(e => e.note).filter(n => n && n.trim() !== '').join(', ');
+
+  showConfirm(
+    '🔗 Merge Duplicates',
+    `<div class="ibx okb">
+      Merging <b>${recordsToMerge.length}</b> records for <b>${esc(category)}</b> on ${fmtDate(date)}.<br><br>
+      New Total: <b>₹${fmtAmt(totalAmount)}</b><br>
+      New Note: <b>${esc(combinedNotes || '(None)')}</b><br><br>
+      This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.
+    </div>`,
+    'Confirm Merge',
+    async () => {
+      setSyncStatus('saving');
+      try {
+        const mergedData = {
+          date: date,
+          amount: totalAmount,
+          category: category,
+          note: combinedNotes,
+          paymentMode: recordsToMerge[0].paymentMode || 'UPI',
+          isMerged: true,
+          mergedFrom: ids
+        };
+
+        const res = await addRecord(COL.EXPENSE, mergedData, {
+          pillMsg: 'Records Merged', pillIcon: '🔗',
+          historyAction: ACT.CREATE,
+          historyData: { ...mergedData, merged: true }
+        });
+
+        if (res.ok) {
+          for (const id of ids) {
+            await deleteRecord(COL.EXPENSE, id, { 
+              pillMsg: null,
+              historyAction: ACT.DELETE,
+              historyData: { id, merged: true }
+            });
+          }
+          expenses = expenses.filter(e => !ids.includes(e.id));
+          expenses.unshift({ id: res.id, ...mergedData, createdAt: new Date().toISOString() });
+          expenses.sort((a,b) => String(b.date).localeCompare(String(a.date)));
+          try { localStorage.setItem('cache_expenses', JSON.stringify(expenses)); } catch(e) {}
+          toast('✅ Successfully merged into one record!', 'success');
+          renderAll();
+          renderDashRecent();
+          renderDashboardTiles();
+          renderDataHealth(); 
+        }
+      } catch (err) {
+        toast('❌ Merge failed: ' + err.message, 'error');
+      } finally {
+        setSyncStatus('live');
+      }
+    },
+    'bp'
+  );
 };
   // ═══════════════════════════════════════════════════════════
   // ADVANCED MODULES
