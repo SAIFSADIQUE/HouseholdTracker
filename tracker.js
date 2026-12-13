@@ -6605,6 +6605,25 @@ window.renderDataHealth = function() {
     yrs.forEach(y => yrSelect.innerHTML += `<option value="${y}">${y}</option>`);
   }
 
+  // Populate Duplicate Filters (Only once)
+  const dCatSel = $('dupe-filter-cat');
+  const dMonSel = $('dupe-filter-month');
+  const dYrSel  = $('dupe-filter-year');
+
+  if (dCatSel && dCatSel.options.length <= 1) {
+    // Categories
+    [...new Set(expenses.map(e => e.category))].sort().forEach(c => {
+      dCatSel.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`;
+    });
+    // Months
+    CAL_MONTHS.forEach((m, i) => {
+      dMonSel.innerHTML += `<option value="${i+1}">${m}</option>`;
+    });
+    // Years
+    const yrs = [...new Set(expenses.map(e => new Date(e.date + 'T00:00:00').getFullYear()))].sort((a,b) => b - a);
+    yrs.forEach(y => dYrSel.innerHTML += `<option value="${y}">${y}</option>`);
+  }
+
   const yr = parseInt(yrSelect.value);
   const prevYr = yr - 1;
   const allData = expenses.filter(e => new Date(e.date + 'T00:00:00').getFullYear() === yr);
@@ -6687,13 +6706,24 @@ window.renderDataHealth = function() {
   });
   spikes.sort((a,b) => b.cur - a.cur);
 
-  // 5. DUPLICATES
+  // 5. DUPLICATES (with Filters)
+  const filterCat = $('dupe-filter-cat')?.value || '';
+  const filterMon = $('dupe-filter-month')?.value || '';
+  const filterYr  = $('dupe-filter-year')?.value || '';
+
   const dupeMap = {};
   realData.forEach(e => {
+    // Apply Filters
+    if (filterCat && e.category !== filterCat) return;
+    const d = new Date(e.date + 'T00:00:00');
+    if (filterMon && (d.getMonth() + 1) !== parseInt(filterMon)) return;
+    if (filterYr && d.getFullYear() !== parseInt(filterYr)) return;
+
     const key = `${e.date}|${e.category}`;
     if (!dupeMap[key]) dupeMap[key] = [];
     dupeMap[key].push(e);
   });
+  
   const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
 
   // 6. RENDER UI

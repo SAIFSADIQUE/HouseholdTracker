@@ -1024,9 +1024,34 @@
             <div id="health-missing" style="max-height: 250px; overflow-y: auto;"></div>
           </div>
 
+          <!-- ══ DUPLICATE FINDER & MERGE ══ -->
           <div class="pnl" style="margin-bottom: 16px;">
             <h3>👯 Duplicate Finder & Merge</h3>
             <p class="hint" style="margin-bottom:12px">These are multiple records in the same category on the same day. You can merge them into a single entry.</p>
+            
+            <!-- New Filters -->
+            <div class="grid g3" style="margin-bottom: 12px; gap: 8px;">
+              <div class="fg2" style="margin-bottom:0;">
+                <label style="font-size:.7rem;">Filter by Category</label>
+                <select id="dupe-filter-cat" class="fc2" style="padding:6px 10px; font-size:.75rem; height:34px;" onchange="renderDataHealth()">
+                  <option value="">All Categories</option>
+                  <!-- Populated by JS -->
+                </select>
+              </div>
+              <div class="fg2" style="margin-bottom:0;">
+                <label style="font-size:.7rem;">Filter by Month</label>
+                <select id="dupe-filter-month" class="fc2" style="padding:6px 10px; font-size:.75rem; height:34px;" onchange="renderDataHealth()">
+                  <option value="">All Months</option>
+                </select>
+              </div>
+              <div class="fg2" style="margin-bottom:0;">
+                <label style="font-size:.7rem;">Filter by Year</label>
+                <select id="dupe-filter-year" class="fc2" style="padding:6px 10px; font-size:.75rem; height:34px;" onchange="renderDataHealth()">
+                  <option value="">All Years</option>
+                </select>
+              </div>
+            </div>
+
             <div id="health-duplicates" style="max-height: 400px; overflow-y: auto;"></div>
           </div>
 
