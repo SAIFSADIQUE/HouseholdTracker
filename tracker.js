@@ -6605,6 +6605,7 @@ window.renderDataHealth = function() {
     $('health-cards').innerHTML = `<div class="es" style="grid-column: 1/-1">No records found for ${yr}.</div>`;
     $('health-missing').innerHTML = ''; $('health-outliers').innerHTML = '';
     $('health-averages').innerHTML = ''; $('health-spikes').innerHTML = '';
+    $('health-duplicates').innerHTML = '';
     $('analytics-burnrate').innerHTML = ''; $('analytics-pareto').innerHTML = '';
     $('analytics-weekday').innerHTML = ''; $('analytics-quadrant').innerHTML = '';
     $('analytics-splurge').innerHTML = ''; $('analytics-inflation').innerHTML = '';
@@ -6678,19 +6679,15 @@ window.renderDataHealth = function() {
       if (pct >= 50) spikes.push({ cat, cur, prev, pct: `+${pct.toFixed(0)}%` });
     }
   });
-  spikes.sort((a,b) => b.cur - a.cur); // Sort by highest current spend
+  spikes.sort((a,b) => b.cur - a.cur);
 
   // ── 5. CALCULATE DUPLICATES ──
   const dupeMap = {};
-  // Use allData (including "No Expense" just in case, though it doesn't apply here)
   realData.forEach(e => {
-    // Group by date + category
     const key = `${e.date}|${e.category}`;
     if (!dupeMap[key]) dupeMap[key] = [];
     dupeMap[key].push(e);
   });
-  
-  // Only keep groups with 2 or more entries
   const duplicates = Object.values(dupeMap).filter(arr => arr.length > 1);
 
   // ── 6. RENDER UI ──
@@ -6744,7 +6741,7 @@ window.renderDataHealth = function() {
       const cat = group[0].category;
       const date = group[0].date;
       const totalAmt = group.reduce((s, e) => s + (+e.amount || 0), 0);
-      const ids = group.map(e => `'${e.id}'`).join(','); // Comma separated IDs
+      const ids = group.map(e => `'${e.id}'`).join(','); 
 
       return `
         <div class="urow" style="flex-direction: column; align-items: stretch; gap: 8px; border-bottom: 2px dashed var(--bdr); padding-bottom: 12px; margin-bottom: 12px;">
@@ -6771,11 +6768,23 @@ window.renderDataHealth = function() {
     }).join('') + `</div>`;
   }
 
-  if (!spikes.length) $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
-  else {
-    $('health-spikes').innerHTML = `<div class="ulist">` + spikes.map(s => `<div class="urow"><div class="ui"><div class="pr"><span class="pn">${esc(s.cat)}</span></div><div class="dc">Was ₹${fmtAmt(s.prev)} in ${prevYr}</div></div><div class="uc"><b style="color:var(--err)">₹${fmtAmt(s.cur)}</b><div class="dc up">${s.pct}</div></div></div>`).join('') + `</div>`;
+  // RENDER SPIKES
+  if (!spikes.length) {
+    $('health-spikes').innerHTML = `<div class="es" style="padding:20px">Spending is stable or lower compared to ${prevYr}. 🎉</div>`;
+  } else {
+    $('health-spikes').innerHTML = `<div class="ulist">` + spikes.map(s => `
+      <div class="urow">
+        <div class="ui">
+          <div class="pr"><span class="pn">${esc(s.cat)}</span></div>
+          <div class="dc">Was ₹${fmtAmt(s.prev)} in ${prevYr}</div>
+        </div>
+        <div class="uc">
+          <b style="color:var(--err)">₹${fmtAmt(s.cur)}</b>
+          <div class="dc up">${s.pct}</div>
+        </div>
+      </div>
+    `).join('') + `</div>`;
   }
-
 };
   // ═══════════════════════════════════════════════════════════
   // ADVANCED MODULES
