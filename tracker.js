@@ -6794,84 +6794,11 @@ window.renderDataHealth = function() {
       </div>
     `).join('') + `</div>`;
   }
-};
 
-/* ═══════════════════════════════════════════════════════════
-   MERGE RECORDS LOGIC
-   ═══════════════════════════════════════════════════════════ */
-window.mergeRecords = async function(ids, date, category) {
-  if (!ids || ids.length < 2) return;
-
-  const recordsToMerge = expenses.filter(e => ids.includes(e.id));
-  if (recordsToMerge.length < 2) return;
-
-  const totalAmount = recordsToMerge.reduce((sum, e) => sum + (+e.amount || 0), 0);
-  const combinedNotes = recordsToMerge.map(e => e.note).filter(n => n && n.trim() !== '').join(', ');
-
-  showConfirm(
-    '🔗 Merge Duplicates',
-    `<div class="ibx okb">
-      Merging <b>${recordsToMerge.length}</b> records for <b>${esc(category)}</b> on ${fmtDate(date)}.<br><br>
-      New Total: <b>₹${fmtAmt(totalAmount)}</b><br>
-      New Note: <b>${esc(combinedNotes || '(None)')}</b><br><br>
-      This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.
-    </div>`,
-    'Confirm Merge',
-    async () => {
-      setSyncStatus('saving');
-      try {
-        const mergedData = {
-          date: date,
-          amount: totalAmount,
-          category: category,
-          note: combinedNotes,
-          paymentMode: recordsToMerge[0].paymentMode || 'UPI',
-          isMerged: true,
-          mergedFrom: ids
-        };
-
-        const res = await addRecord(COL.EXPENSE, mergedData, {
-          pillMsg: 'Records Merged', pillIcon: '🔗',
-          historyAction: ACT.MERGE,
-          historyData: { 
-            date: date, 
-            category: category, 
-            amount: totalAmount, 
-            note: combinedNotes,
-            mergedCount: recordsToMerge.length 
-          }
-        });
-
-        if (res.ok) {
-          for (const id of ids) {
-            await deleteRecord(COL.EXPENSE, id, { 
-              pillMsg: null,
-              historyAction: ACT.DELETE,
-              historyData: { id, merged: true }
-            });
-          }
-          expenses = expenses.filter(e => !ids.includes(e.id));
-          expenses.unshift({ id: res.id, ...mergedData, createdAt: new Date().toISOString() });
-          expenses.sort((a,b) => String(b.date).localeCompare(String(a.date)));
-          try { localStorage.setItem('cache_expenses', JSON.stringify(expenses)); } catch(e) {}
-          toast('✅ Successfully merged into one record!', 'success');
-          renderAll();
-          renderDashRecent();
-          renderDashboardTiles();
-          renderDataHealth(); 
-        }
-      } catch (err) {
-        toast('❌ Merge failed: ' + err.message, 'error');
-      } finally {
-        setSyncStatus('live');
-      }
-    },
-    'bp'
-  );
-};
   // ═══════════════════════════════════════════════════════════
-  // ADVANCED MODULES
+  // ADVANCED ANALYTICS MODULES
   // ═══════════════════════════════════════════════════════════
+  
   const now = new Date();
   const curMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const isCurMonth = (yr === now.getFullYear());
@@ -7004,6 +6931,79 @@ window.mergeRecords = async function(ids, date, category) {
       ? `<div class="ibx okb" style="margin-bottom:10px">Tracks price per unit change over the year.</div>` + inflationHTML
       : '<div class="es" style="padding:20px">No significant price changes detected.</div>';
   }
+};
+
+/* ═══════════════════════════════════════════════════════════
+   MERGE RECORDS LOGIC
+   ═══════════════════════════════════════════════════════════ */
+window.mergeRecords = async function(ids, date, category) {
+  if (!ids || ids.length < 2) return;
+
+  const recordsToMerge = expenses.filter(e => ids.includes(e.id));
+  if (recordsToMerge.length < 2) return;
+
+  const totalAmount = recordsToMerge.reduce((sum, e) => sum + (+e.amount || 0), 0);
+  const combinedNotes = recordsToMerge.map(e => e.note).filter(n => n && n.trim() !== '').join(', ');
+
+  showConfirm(
+    '🔗 Merge Duplicates',
+    `<div class="ibx okb">
+      Merging <b>${recordsToMerge.length}</b> records for <b>${esc(category)}</b> on ${fmtDate(date)}.<br><br>
+      New Total: <b>₹${fmtAmt(totalAmount)}</b><br>
+      New Note: <b>${esc(combinedNotes || '(None)')}</b><br><br>
+      This will delete the ${recordsToMerge.length} original entries and create 1 new merged entry.
+    </div>`,
+    'Confirm Merge',
+    async () => {
+      setSyncStatus('saving');
+      try {
+        const mergedData = {
+          date: date,
+          amount: totalAmount,
+          category: category,
+          note: combinedNotes,
+          paymentMode: recordsToMerge[0].paymentMode || 'UPI',
+          isMerged: true,
+          mergedFrom: ids
+        };
+
+        const res = await addRecord(COL.EXPENSE, mergedData, {
+          pillMsg: 'Records Merged', pillIcon: '🔗',
+          historyAction: ACT.MERGE,
+          historyData: { 
+            date: date, 
+            category: category, 
+            amount: totalAmount, 
+            note: combinedNotes,
+            mergedCount: recordsToMerge.length 
+          }
+        });
+
+        if (res.ok) {
+          for (const id of ids) {
+            await deleteRecord(COL.EXPENSE, id, { 
+              pillMsg: null,
+            });
+          }
+          expenses = expenses.filter(e => !ids.includes(e.id));
+          expenses.unshift({ id: res.id, ...mergedData, createdAt: new Date().toISOString() });
+          expenses.sort((a,b) => String(b.date).localeCompare(String(a.date)));
+          try { localStorage.setItem('cache_expenses', JSON.stringify(expenses)); } catch(e) {}
+          toast('✅ Successfully merged into one record!', 'success');
+          renderAll();
+          renderDashRecent();
+          renderDashboardTiles();
+          renderDataHealth(); 
+        }
+      } catch (err) {
+        toast('❌ Merge failed: ' + err.message, 'error');
+      } finally {
+        setSyncStatus('live');
+      }
+    },
+    'bp'
+  );
+};
 
 /* ═══════════════════════════════════════════════════════════
    FORCE RELOAD HELPERS (To fix missing data on tab switch)
