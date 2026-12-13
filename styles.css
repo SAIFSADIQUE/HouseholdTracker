@@ -4364,30 +4364,35 @@ a.dc-pill:hover {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   COMPACT DAILY EXPENSE FORM
+   COMPACT DAILY EXPENSE FORM (FIXED SPACING)
    ═══════════════════════════════════════════════════════════ */
 #tab-daily .fc .grid {
-  gap: 8px !important; /* Reduces the vertical gap between inputs */
+  gap: 8px !important; 
 }
 
 #tab-daily .fc .fg2 {
-  margin-bottom: 4px !important; /* Removes bottom margins */
-  gap: 4px !important; /* Reduces gap between label and input */
+  margin-bottom: 0 !important; /* Removes ALL default bottom margins */
+  gap: 4px !important; 
+}
+
+/* Target the Date field specifically to pull the next field up */
+#tab-daily .fc .fg2:has(label:contains("Date")) {
+  margin-bottom: -6px !important; 
 }
 
 #tab-daily .fc .fc2 {
-  padding: 8px 12px !important; /* Makes inputs vertically slimmer */
+  padding: 8px 12px !important; 
   height: 38px !important; 
 }
 
 #tab-daily #f-note {
-  min-height: 60px !important; /* Shrinks the Note textarea */
-  height: 60px !important;
+  min-height: 50px !important; /* Shrinks the Note textarea even more */
+  height: 50px !important;
   padding: 8px 12px !important;
 }
 
 #tab-daily .ba {
-  margin-top: 10px !important; /* Brings buttons closer to the form */
+  margin-top: 12px !important; 
   gap: 8px !important;
 }
 
